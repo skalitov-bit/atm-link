@@ -68,22 +68,10 @@ class Journal{
     }
 }
 function report(v,saved,history,now){
-    return {app:'ATM Link',version:'1.1.0',utc:new Date(now).toISOString(),
+    return {app:'ATM Link',version:'1.1.1',utc:new Date(now).toISOString(),
         current:stamped(v,v.at),saved:saved?stamped(saved,saved.at):null,
         available:Object.keys(v.counts).reduce((a,k)=>{if(/^(Telephone[12]|RemoteServices1|Provisioning1|DataCommunication1)$/.test(k)&&Number.isInteger(v.counts[k]))a[k]=v.counts[k];return a;},{}),
         history:history.slice(-limit).map(r=>stamped(r,r.at)),
         units:'at = Unix ms. cs/ps = SOME/IP registration states, not network reject causes. code = PLMN. data = MGU connection. Missing fields are unknown.'};
 }
-function compact(r){
-    const obj={atm:r.version,utc:r.utc,now:clean(r.current)};
-    const trail=[];
-    for(const row of r.history.slice(-4).reverse()){
-        const next=[row.line,row.code||null,row.ps,row.data];
-        if(trail.length&&String(trail[0])===String(next))continue;
-        trail.unshift(next);
-        if(JSON.stringify(Object.assign({},obj,{recent:trail})).length>284){trail.shift();break;}
-    }
-    if(trail.length)obj.recent=trail;
-    return JSON.stringify(obj);
-}
-module.exports={Journal,report,compact,stamp,clean};
+module.exports={Journal,report,stamp,clean};

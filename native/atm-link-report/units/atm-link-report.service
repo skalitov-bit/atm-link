@@ -1,0 +1,17 @@
+[Unit]
+Description=ATM Link hotspot access for a single diagnostic report
+Requires=atm-link-report.socket
+After=atm-link-report.socket
+RequiresMountsFor=/var/opt
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/var/opt/atm-link-report/current
+ExecStart=/usr/bin/node /var/opt/atm-link-report/current/service.js
+ExecStopPost=/usr/bin/node /var/opt/atm-link-report/current/network.js cleanup
+TimeoutStopSec=15
+LimitCORE=0
+NoNewPrivileges=true
+CapabilityBoundingSet=CAP_NET_ADMIN
+UMask=0077

@@ -1,0 +1,17 @@
+{
+  "id": "atm-link-report",
+  "kind": "tool",
+  "version": "1.0.0",
+  "title": "ATM Link Report",
+  "description": "On-demand local report access through the car Wi-Fi hotspot while ATM Link displays the report QR.",
+  "uninstallable": true,
+  "mguHmi": ["ID7"],
+  "requires": {"mgu-deploy": "0.7.11"},
+  "files": [
+    {"path":"service.js","mode":"0644"},
+    {"path":"network.js","mode":"0644"}
+  ],
+  "units": [{"name":"atm-link-report.socket"},{"name":"atm-link-report.service"}],
+  "enable": [{"unit":"atm-link-report.socket","target":"sockets.target"}],
+  "restart": ["atm-link-report.socket"]
+}

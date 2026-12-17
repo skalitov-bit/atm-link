@@ -31,7 +31,7 @@ async function run(){
  const report=J.report(v,v,j.rows,t);
  assert(!/PRIVATE|operator|extra|vin/.test(JSON.stringify(report)));
  assert.strictEqual(J.report({counts:{},code:'0000000000000000'},null,[],t).current.code,undefined);
- assert.strictEqual(JSON.parse(J.compact(report)).now.code,'25002');
+ assert.strictEqual(report.version,'1.1.1');
  j.clear();assert(!fs.existsSync(file));assert.strictEqual(report.history.length,120);
  fs.rmdirSync(area);
  const wifi=()=>({address:'127.0.0.1',iface:'mock',mode:'car'});
@@ -47,22 +47,22 @@ async function run(){
         let body='';res.on('data',d=>body+=d);res.on('end',()=>resolve({code:res.statusCode,body}));
     });req.on('error',reject);req.end();
  });
- assert((await read('')).body.includes('ATM-Link.json'));
+ assert((await read('')).body.includes('report.json'));
  assert.strictEqual((await read('missing')).code,404);
- assert.strictEqual((await read('../ATM-Link.json')).code,404);
+ assert.strictEqual((await read('../report.json')).code,404);
  assert.strictEqual((await read('','POST')).code,405);
  assert.strictEqual((await read('','GET','wrong')).code,404);
- assert.strictEqual((await read('ATM-Link.json','HEAD')).body,'');
- assert.deepStrictEqual(JSON.parse((await read('ATM-Link.json')).body),report);
+ assert.strictEqual((await read('report.json','HEAD')).body,'');
+ assert.deepStrictEqual(JSON.parse((await read('report.json')).body),report);
  assert.strictEqual(s.downloads,1);
  s.expires=0;assert.strictEqual((await read('')).code,404);
  s.close();assert(lease.closed&&!s.url&&!s.body);
  const l=fixture(),delayed=new Share({network:wifi,lease:async()=>{await wait(12);return l;},port:0});
- const job=delayed.open(report);delayed.close();await job;assert(l.closed&&!delayed.url);
+ await delayed.open(report);await wait(5);delayed.close();await wait(25);assert(l.closed&&!delayed.url);
  const offline=new Share({network:()=>null});
  await offline.open(report);assert.strictEqual(offline.status,'wifi');
  const noHelper=new Share({network:wifi,lease:async()=>{throw Error('offline');}});
- await noHelper.open(report);assert.strictEqual(noHelper.status,'helper');
+ await noHelper.open(report);await wait(40);assert.strictEqual(noHelper.status,'helper');
  console.log('History, privacy, raw enums, JSON download, access checks, cancellation and offline fallback OK');
 }
 run().catch(e=>{console.error(e);process.exit(1);});

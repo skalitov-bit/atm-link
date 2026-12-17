@@ -43,9 +43,9 @@ const rows=[
 Object.assign(view,{v:partial,page:3,rows:rows});
 png('details',view);view.page=4;png('history',view);
 const report=J.report(view.v,view.saved,rows,now);
-function checkQR(name,value,online){
+function checkQR(name,value){
  const qr=require('../kit/runtime/qr').encode(Buffer.from(value),{ecl:'M'});
- view.page=5;view.transfer={qr,report,status:online?'ready':'offline',mode:'car',left:230,downloads:0};
+ view.page=5;view.transfer={qr,report,status:'ready',left:230,downloads:0};
  const cv=png(name,view);
  if(process.env.JSQR){
     const scan=require(process.env.JSQR);
@@ -62,5 +62,6 @@ function checkQR(name,value,online){
     console.log('jsQR decoded 100% and 70%',name,value.length,'bytes');
  }
 }
-checkQR('qr',J.compact(report),false);
-checkQR('wifi','http://192.0.2.1:8768/00000000000000000000000000000000/',true);
+checkQR('qr','http://192.0.2.1:8472/r/00000000000000000000000000000000/');
+view.transfer={report,status:'wifi',qr:null};
+png('no-hotspot',view);

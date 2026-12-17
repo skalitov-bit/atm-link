@@ -1,25 +1,33 @@
 'use strict';
-const os=require('os'),fs=require('fs');
-function read(file){try{return fs.readFileSync(file,'utf8');}catch(e){return '';}}
-// Select only Wi-Fi interfaces, never ENET/diagnostic Ethernet or cellular.
-function candidates(interfaces,routes,wireless){
- interfaces=interfaces||os.networkInterfaces();
- if(routes===undefined)routes=read('/proc/net/route');
- if(wireless===undefined)wireless=read('/proc/net/wireless');
- const defaults={};
- routes.split('\n').forEach(line=>{const p=line.trim().split(/\s+/);if(p[1]==='00000000'&&(parseInt(p[3],16)&1))defaults[p[0]]=Number(p[6])||0;});
- const result=[];
- Object.keys(interfaces).forEach(name=>{
-  if(!/^[a-zA-Z0-9_.-]{1,15}$/.test(name))return;
-  if(name!=='wlan_bridge'&&!/^wlan\d+$/.test(name)&&!wireless.split('\n').some(l=>l.trim().split(':')[0]===name))return;
-  (interfaces[name]||[]).forEach(a=>{
-   if(a.internal||(a.family!=='IPv4'&&a.family!==4)||!/^(\d{1,3}\.){3}\d{1,3}$/.test(a.address))return;
-   const bytes=a.address.split('.').map(Number);
-   if(bytes.some(n=>n>255)||bytes[0]===0||bytes[0]===127||bytes[0]>=224||(bytes[0]===169&&bytes[1]===254))return;
-   result.push({iface:name,address:a.address,mode:name==='wlan_bridge'?'car':'phone',rank:name==='wlan_bridge'?2:(defaults[name]!==undefined?0:1),metric:defaults[name]||0});
-  });
- });
- return result.sort((a,b)=>a.rank-b.rank||a.metric-b.metric||a.iface.localeCompare(b.iface)||a.address.localeCompare(b.address));
+// A single private transfer to a device on the vehicle hotspot.
+const SOCKET='/dev/shm/atm-link-report/control.sock';
+const PORT=8472;
+function selected(interfaces){
+    const cards=interfaces||require('os').networkInterfaces();
+    const card=(cards.wlan_bridge||[]).find(a=>!a.internal&&(a.family==='IPv4'||a.family===4)&&
+        /^(\d{1,3}\.){3}\d{1,3}$/.test(a.address)&&a.address.split('.').every(x=>Number(x)<=255));
+    return card?{address:card.address,iface:'wlan_bridge'}:null;
 }
-function selected(){return candidates()[0]||null;}
-module.exports={candidates,selected};
+function start(ip,watch,create){
+    return new Promise((resolve,reject)=>{
+        const socket=(create||require('net').connect)(SOCKET);
+        let done=false,reply='';
+        const timer=setTimeout(fail,11000);
+        function fail(){
+            if(done)return;
+            done=true;clearTimeout(timer);socket.destroy();reject(Error('Report service unavailable'));
+        }
+        socket.on('error',fail);socket.once('close',fail);
+        socket.once('connect',()=>socket.write('REPORT/1\n'));
+        socket.on('data',data=>{
+            if(done)return;
+            reply+=data.toString();
+            if(reply.length>64)return fail();
+            if(reply.indexOf('\n')<0)return;
+            if(reply!=='READY '+ip+'\n')return fail();
+            done=true;clearTimeout(timer);resolve(socket);
+        });
+        watch(socket);
+    });
+}
+module.exports={PORT,selected,start};

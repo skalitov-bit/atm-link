@@ -66,28 +66,66 @@ desc={'id':ident,'kind':'app','title':spec['title'],'version':ver,
       'description':spec['description'],'mguHmi':['ID7'],'uninstallable':True,
       'icon':'atm_link.png','iconSha256':sha(icon),
       'artifact':{'name':asset.name,'url':asset.name,'size':len(payload),'sha256':sha(payload)}}
-cat=json.dumps({'schema':2,'components':[desc]},ensure_ascii=False,indent=2).encode('utf-8')
+native=root/'native'/'atm-link-report'
+component=json.loads((native/'component.json').read_text('utf8'))
+assert component['id']=='atm-link-report' and component['kind']=='tool'
+required=['component.json']+['files/'+e['path'] for e in component['files']]+['units/'+e['name'] for e in component['units']]
+assert set(required)=={p.relative_to(native).as_posix() for p in native.rglob('*') if p.is_file()}
+toolName=component['id']+'@'+component['version']+'.tgz'
+import gzip
+buf=io.BytesIO()
+with gzip.GzipFile(fileobj=buf,mode='wb',mtime=0) as gz,tarfile.open(fileobj=gz,mode='w',format=tarfile.USTAR_FORMAT) as t:
+    for name in required:
+        b=(native/name).read_bytes()
+        assert b'\r' not in b
+        info=tarfile.TarInfo(name)
+        info.size=len(b)
+        info.mode=0o644
+        t.addfile(info,io.BytesIO(b))
+toolData=buf.getvalue()
+(root/'dist'/toolName).write_bytes(toolData)
+with tarfile.open(fileobj=io.BytesIO(toolData)) as t:
+    assert t.getnames()==required
+    for name in required:assert t.extractfile(name).read()==(native/name).read_bytes()
+desc.update(author='skalitov-bit',highest=ver,texts={'ru':{'title':'ATM Link','description':spec['description']}},
+    requires={component['id']:component['version']})
+desc['description']='Network history, OTA and RemoteServices diagnostics. Scan a single QR to download the full JSON over the car hotspot.'
+tool={k:component[k] for k in ('id','title','kind','description','version','mguHmi','uninstallable','requires')}
+tool.update(author='skalitov-bit',highest=tool['version'],
+    texts={'ru':{'title':tool['title'],'description':'Передача полного отчёта ATM Link по QR через точку доступа автомобиля.'}},
+    artifact={'name':toolName,'url':toolName,'size':len(toolData),'sha256':sha(toolData)})
+catalog={'schema':2,'components':[desc,tool]}
+def encode():return (json.dumps(catalog,ensure_ascii=False,indent=2)+'\n').encode()
+for dataBlob in [toolData,payload]:
+    with tarfile.open(fileobj=io.BytesIO(dataBlob)) as archive:
+        for f in archive:
+            if f.isfile():
+                raw=archive.extractfile(f).read().lower()
+                assert all(x not in raw for x in [b'logger-share',b'logger log transfer',b'8768/control',b'j.compact(']),f.name
 zipname=folder/('ATM-Link-'+ver+'-USB.zip')
 pre='mgu-repo/atm-link/'
 with zipfile.ZipFile(zipname,'w',zipfile.ZIP_DEFLATED) as z:
-    z.writestr(pre+'catalog.json',cat)
+    z.writestr(pre+'catalog.json',encode())
     z.writestr(pre+asset.name,payload)
+    z.writestr(pre+toolName,toolData)
     z.writestr(pre+desc['icon'],icon)
 with zipfile.ZipFile(zipname) as z:
     assert z.testzip() is None
-    d=json.loads(z.read(pre+'catalog.json'))['components'][0]
-    a=d['artifact']; b=z.read(pre+a['url'])
-    assert len(b)==a['size'] and sha(b)==a['sha256']
-    assert sha(z.read(pre+d['icon']))==d['iconSha256']
-desc.update(author='skalitov-bit',highest=ver,texts={'ru':{'title':'ATM Link','description':spec['description']}})
-desc['description']='Read-only network history, raw registration states, OTA and RemoteServices. Offline QR and optional JSON download with Logger Log Transfer.'
-desc['artifact']['url']='https://github.com/skalitov-bit/atm-link/releases/download/v'+ver+'/'+asset.name.replace('@','%40')
-(root/'catalog.json').write_bytes((json.dumps({'schema':2,'components':[desc]},ensure_ascii=False,indent=2)+'\n').encode())
+    local=json.loads(z.read(pre+'catalog.json'))
+    assert local==catalog
+    for d in local['components']:
+        a=d['artifact'];b=z.read(pre+a['url'])
+        assert len(b)==a['size'] and sha(b)==a['sha256']
+    assert sha(z.read(pre+desc['icon']))==desc['iconSha256']
+for item in catalog['components']:
+    a=item['artifact']
+    a['url']='https://github.com/skalitov-bit/atm-link/releases/download/v'+ver+'/'+a['name'].replace('@','%40')
+(root/'catalog.json').write_bytes(encode())
 (root/'atm_link.png').write_bytes(icon)
 srcname=folder/('ATM-Link-'+ver+'-src.zip')
 with zipfile.ZipFile(srcname,'w',zipfile.ZIP_DEFLATED) as z:
-    paths=[root/s for s in ('BUILD.md','README.md','icon.js','package.py','test/check.js','test/signals.js','test/render.js','test/diagnostics.js','preview.png','diagnostics.png','catalog.json','atm_link.png')]
-    for top in [root/'kit',root/'apps']:
+    paths=[root/s for s in ('BUILD.md','README.md','icon.js','package.py','test/check.js','test/signals.js','test/render.js','test/diagnostics.js','test/transfer.js','preview.png','report.png','diagnostics.png','catalog.json','atm_link.png')]
+    for top in [root/'kit',root/'apps',root/'native']:
         paths += [p for p in top.rglob('*') if p.is_file() and '__pycache__' not in p.parts]
     for p in sorted(paths):z.write(p,p.relative_to(root).as_posix())
 with zipfile.ZipFile(srcname) as z:assert z.testzip() is None

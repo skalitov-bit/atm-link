@@ -174,7 +174,25 @@ function journal(g,m){
         'Новые сверху. Весь журнал доступен через QR по Wi-Fi. Два нажатия «Удалить» очистят только журнал.',m.failed?C.warn:C.cyan);
 }
 function exportQR(g,m){
-    const t=m.transfer,q=t.qr,wifi=t.status==='ready',s=t.status;
+    const t=m.transfer,q=t.qr,s=t.status;
+    if(!q){
+        const messages={
+            starting:['Подготовка отчёта','Проверяем точку доступа и запускаем передачу.'],
+            wifi:['Включите точку доступа автомобиля','Подключите телефон к Wi-Fi автомобиля. Интернет не нужен.'],
+            helper:['Нет связи с ATM Link Report','Проверьте установку ATM Link Report в MGU Store и точку доступа автомобиля.'],
+            expired:['Срок ссылки истёк','Предыдущая ссылка уже не действует. Создайте новый отчёт.'],
+            size:['Не удалось создать отчёт','Превышен допустимый размер файла.'],
+            busy:['Передача уже запущена','Закройте другую передачу ATM Link и повторите попытку.']
+        };
+        const hint=messages[s]||messages.helper;
+        g.roundRect(30,85,1540,275,20,C.panel);
+        text(g,'ПОЛНЫЙ ОТЧЁТ  /  JSON',68,145,1420,30,C.cyan);
+        text(g,hint[0],68,226,1410,49,C.white);
+        text(g,hint[1],68,300,1420,32,C.soft);
+        footer(g,m,s==='starting'?'Дождитесь появления QR-кода':'Нажмите «QR» для повторной попытки',
+            '«Экран» вернёт сводку. Журнал и сохранённый снимок останутся на MGU.',C.cyan);
+        return;
+    }
     const n=Math.floor(424/(q.size+8)),side=q.size*n;
     const x=Math.floor(274-side/2),y=Math.floor(289-side/2);
     g.roundRect(60,75,428,428,12,'#ffffff');
@@ -186,17 +204,12 @@ function exportQR(g,m){
             g.fillRect(x+start*n,y+j*n,(i-start)*n,n,'#000000');
         }
     }
-    const warnings={wifi:'Нет локальной сети Wi-Fi. Короткий QR доступен.',busy:'Порт занят. Закройте передачу в Logger.',helper:'Проверьте установку Logger Log Transfer и Wi-Fi.',expired:'Срок ссылки истёк. На экране короткий QR.'};
-    const c=t.report.current;
-    text(g,wifi?'Полный отчёт по Wi-Fi':'Короткий отчёт без сети',546,133,984,47,C.white);
-    text(g,wifi?(t.mode==='car'?'Подключитесь к Wi-Fi автомобиля.':'Телефон и MGU должны быть в одной сети Wi-Fi.'):'Сканируйте камерой и скопируйте текст JSON.',546,187,980,31,C.soft);
-    text(g,wifi?'Откройте ссылку и нажмите «Скачать отчёт JSON».':'В коде текущие статусы и последние изменения.',546,230,985,29,C.soft);
+    text(g,'Полный отчёт по Wi-Fi',546,133,984,47,C.white);
+    text(g,'1. Подключите телефон к Wi-Fi автомобиля.',546,185,995,30,C.soft);
+    text(g,'2. Сканируйте код и нажмите «Скачать полный отчёт JSON».',546,232,995,30,C.soft);
     g.roundRect(544,257,1000,90,16,C.panel);
-    text(g,wifi?'Записей в журнале   '+t.report.history.length+'     /     Скачано   '+t.downloads:
-        'Линия '+c.line+'     /     Сеть '+M.label(c,'code')+'     /     Данные   '+M.label(c,'ps'),568,314,950,32,C.cyan);
-    const action=wifi?'Ссылка активна ещё '+Math.ceil(t.left/60)+' мин.    «QR» закроет доступ.':
-        (s==='starting'?'Подключение к Logger Log Transfer…':'«QR» ещё раз — открыть полный отчёт по Wi-Fi на 5 минут');
-    text(g,m.note||warnings[s]||action,546,398,990,31,warnings[s]?C.warn:C.good);
-    text(g,wifi?'Доступ по ссылке. Не закрывайте экран до загрузки.':'Для Wi-Fi нужен Logger Log Transfer. Только в доверенной сети.',546,444,995,25,C.soft);
-    text(g,'В отчёте есть время и коды сетей. «Снимок» обновит QR. «Экран» — выход.',546,485,995,24,C.muted);
+    text(g,'Записей в журнале   '+t.report.history.length+'     /     Скачано   '+t.downloads,568,314,950,32,C.cyan);
+    text(g,'Ссылка действует ещё '+Math.ceil(t.left/60)+' мин.    «QR» закроет доступ.',546,398,990,32,C.good);
+    text(g,'Оставьте экран открытым до завершения загрузки.',546,444,995,27,C.soft);
+    text(g,'В файле есть время и коды сетей. «Снимок» создаст новую ссылку.',546,485,995,25,C.muted);
 }

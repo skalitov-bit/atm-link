@@ -1,0 +1,71 @@
+'use strict';
+// Entire transfer via loopback, with the vehicle interface and network manager simulated.
+const assert=require('assert'),net=require('net'),http=require('http');
+const {serve}=require('../native/atm-link-report/files/service');
+const {ReportNetwork,PORT}=require('../native/atm-link-report/files/network');
+const api=require('../apps/atm_link/share-network');
+const {Share}=require('../apps/atm_link/share');
+const J=require('../apps/atm_link/journal');
+const wait=t=>new Promise(r=>setTimeout(r,t));
+async function until(fn){for(let i=0;i<150;i++){if(fn())return;await wait(15);}assert(fn());}
+function get(url){
+    return new Promise((ok,fail)=>{
+        http.get(url,r=>{
+            let b='';r.on('data',d=>b+=d);
+            r.on('end',()=>ok({status:r.statusCode,headers:r.headers,body:b}));
+        }).on('error',fail);
+    });
+}
+async function run(){
+    assert.strictEqual(api.PORT,PORT);
+    const card={address:'127.0.0.1',family:'IPv4'};
+    assert(!api.selected({wlan0:[card],eth0:[card]}));
+    let up=true,tagged=false,opened=0,removed=0;
+    const mock=new ReportNetwork({run:async args=>{
+        if(args[0]==='-a')return 'unrelated # handle 777\n'+(tagged?
+          'iifname "wlan_bridge" ip daddr 127.0.0.1 tcp dport 8472 accept comment "atm-link-report" # handle 21':'');
+        if(args[0]==='insert'){
+            assert(args.includes('"wlan_bridge"')&&args.includes('8472')&&args.includes('127.0.0.1'));
+            tagged=true;opened++;return;
+        }
+        assert.strictEqual(args[0],'delete');assert.strictEqual(args[args.length-1],'21');
+        tagged=false;removed++;
+    }});
+    const control=net.createServer();
+    const stop=serve(control,mock,{addresses:()=>up?[card.address]:[],poll:50});
+    await new Promise(resolve=>control.listen(0,card.address,resolve));
+    const s=new Share({port:0,poll:30,network:()=>api.selected(up?{wlan_bridge:[card]}:{}),
+        lease:(ip,watch)=>api.start(ip,watch,()=>net.connect(control.address().port,card.address))});
+    const now=Date.now();
+    const rows=Array.from({length:120},(_,i)=>({line:1,at:now-120000+i*1000,ps:i%5,cs:10,code:'25002',data:i%3}));
+    const full=J.report(Object.assign({counts:{Telephone1:4}},rows[119]),rows[0],rows,now);
+    try{
+        await s.open(full);await until(()=>s.status==='ready');
+        assert(tagged&&opened===1);
+        assert(/^http:\/\/127\.0\.0\.1:\d+\/r\/[a-f0-9]{32}\/$/.test(s.url));
+        let url=s.url;
+        if(process.env.JSQR){
+            const q=require('../kit/runtime/qr').encode(Buffer.from(url),{ecl:'M'});
+            const {Canvas}=require('../kit/runtime/canvas');
+            const c=new Canvas(1600,520);
+            require('../apps/atm_link/view').draw(c,{page:5,v:full.current,
+              transfer:{qr:q,status:s.status,left:600,downloads:0,report:full}});
+            const payload=require(process.env.JSQR)(new Uint8ClampedArray(c.d),c.w,c.h);
+            assert(payload);url=payload.data;assert.strictEqual(url,s.url);
+        }
+        const page=await get(url),path=page.body.match(/href="([^"]+)"/)[1];
+        assert.strictEqual(path,'report.json');
+        const result=await get(url+path);
+        assert.strictEqual(result.status,200);
+        assert(result.headers['content-disposition'].includes('ATM-Link-diagnostics-'));
+        const report=JSON.parse(result.body);
+        assert.strictEqual(report.history.length,120);assert.deepStrictEqual(report,full);
+        assert.strictEqual(s.downloads,1);
+        s.close();await until(()=>!tagged);assert.strictEqual(removed,1);
+        await s.open(full);await until(()=>s.status==='ready');
+        assert.notStrictEqual(s.url.split('/r/')[1],url.split('/r/')[1]);
+        up=false;await until(()=>!s.url&&!tagged);assert.strictEqual(removed,2);
+        console.log('Report transfer OK: full JSON, snapshot, 120/120 events, session rotation and Wi-Fi loss');
+    }finally{s.close();await stop();}
+}
+run().catch(e=>{console.error(e);process.exit(1);});
