@@ -68,7 +68,7 @@ class Journal{
     }
 }
 function report(v,saved,history,now){
-    return {app:'ATM Link',version:'1.1.1',utc:new Date(now).toISOString(),
+    return {app:'ATM Link',version:'1.1.2',utc:new Date(now).toISOString(),
         current:stamped(v,v.at),saved:saved?stamped(saved,saved.at):null,
         available:Object.keys(v.counts).reduce((a,k)=>{if(/^(Telephone[12]|RemoteServices1|Provisioning1|DataCommunication1)$/.test(k)&&Number.isInteger(v.counts[k]))a[k]=v.counts[k];return a;},{}),
         history:history.slice(-limit).map(r=>stamped(r,r.at)),

@@ -2,6 +2,7 @@
 import hashlib, io, json, os, re, shutil, tarfile, zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from verify_tool import verify_tool
 root=Path(__file__).resolve().parent
 app=root/'apps/atm_link'
 spec=json.loads((app/'app.json').read_text('utf8'))
@@ -69,14 +70,27 @@ desc={'id':ident,'kind':'app','title':spec['title'],'version':ver,
 native=root/'native'/'atm-link-report'
 component=json.loads((native/'component.json').read_text('utf8'))
 assert component['id']=='atm-link-report' and component['kind']=='tool'
-required=['component.json']+['files/'+e['path'] for e in component['files']]+['units/'+e['name'] for e in component['units']]
-assert set(required)=={p.relative_to(native).as_posix() for p in native.rglob('*') if p.is_file()}
+# As in hu artifact, the deployment manifest describes the packed bytes.
+manifest={k:component[k] for k in ('id','kind','version','title','description')}
+manifest['files']=[]
+manifest['units']=[]
+content={'component.json':None}
+for entry in component['files']:
+    data=(native/entry['from']).read_bytes()
+    content['files/'+entry['path']]=data
+    manifest['files'].append(dict(path=entry['path'],mode=entry['mode'],sha256=sha(data)))
+for unit in component['units']:
+    content['units/'+unit['name']]=(native/unit['from']).read_bytes()
+    manifest['units'].append(dict(name=unit['name']))
+manifest.update(enable=component['enable'],recmgr=component.get('recmgr',[]),
+                restart=component['restart'],mguHmi=component['mguHmi'])
+content['component.json']=(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n').encode()
+assert set(content)=={p.relative_to(native).as_posix() for p in native.rglob('*') if p.is_file()}
 toolName=component['id']+'@'+component['version']+'.tgz'
 import gzip
 buf=io.BytesIO()
 with gzip.GzipFile(fileobj=buf,mode='wb',mtime=0) as gz,tarfile.open(fileobj=gz,mode='w',format=tarfile.USTAR_FORMAT) as t:
-    for name in required:
-        b=(native/name).read_bytes()
+    for name,b in content.items():
         assert b'\r' not in b
         info=tarfile.TarInfo(name)
         info.size=len(b)
@@ -84,9 +98,7 @@ with gzip.GzipFile(fileobj=buf,mode='wb',mtime=0) as gz,tarfile.open(fileobj=gz,
         t.addfile(info,io.BytesIO(b))
 toolData=buf.getvalue()
 (root/'dist'/toolName).write_bytes(toolData)
-with tarfile.open(fileobj=io.BytesIO(toolData)) as t:
-    assert t.getnames()==required
-    for name in required:assert t.extractfile(name).read()==(native/name).read_bytes()
+verify_tool(root/'dist'/toolName)
 desc.update(author='skalitov-bit',highest=ver,texts={'ru':{'title':'ATM Link','description':spec['description']}},
     requires={component['id']:component['version']})
 desc['description']='Network history, OTA and RemoteServices diagnostics. Scan a single QR to download the full JSON over the car hotspot.'
@@ -124,7 +136,7 @@ for item in catalog['components']:
 (root/'atm_link.png').write_bytes(icon)
 srcname=folder/('ATM-Link-'+ver+'-src.zip')
 with zipfile.ZipFile(srcname,'w',zipfile.ZIP_DEFLATED) as z:
-    paths=[root/s for s in ('BUILD.md','README.md','icon.js','package.py','test/check.js','test/signals.js','test/render.js','test/diagnostics.js','test/transfer.js','preview.png','report.png','diagnostics.png','catalog.json','atm_link.png')]
+    paths=[root/s for s in ('BUILD.md','README.md','icon.js','package.py','verify_tool.py','test/check.js','test/signals.js','test/render.js','test/diagnostics.js','test/transfer.js','preview.png','report.png','diagnostics.png','catalog.json','atm_link.png')]
     for top in [root/'kit',root/'apps',root/'native']:
         paths += [p for p in top.rglob('*') if p.is_file() and '__pycache__' not in p.parts]
     for p in sorted(paths):z.write(p,p.relative_to(root).as_posix())
