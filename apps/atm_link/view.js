@@ -37,12 +37,12 @@ function header(g,m){
     bars(g,30,51,32,5,C.cyan,C.line);
     text(g,'ATM LINK',87,50,189,34,C.white);
     g.fillRect(277,19,2,36,C.line);
-    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E'][m.page],307,50,305,34,C.white);
-    const pos=m.page===5?7:m.page>5?m.page-1:m.page;
-    for(let i=0;i<8;i++)g.roundRect(614+23*i,32,17,7,3,i===pos?C.cyan:C.line);
-    if(m.page===6||m.page===7){
+    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E','Локализация'][m.page],307,50,305,34,C.white);
+    const pos=m.page===5?8:m.page>5?m.page-1:m.page;
+    for(let i=0;i<9;i++)g.roundRect(614+21*i,32,17,7,3,i===pos?C.cyan:C.line);
+    if(m.page>=6){
         text(g,'Только чтение',1120,47,319,28,C.cyan,'right');
-        text(g,m.page===7?'Диагностика SIM':'Профили и модем',1560,47,403,28,C.soft,'right');
+        text(g,m.page===8?'ATM2   /   SIM':m.page===7?'Диагностика SIM':'Профили и модем',1560,47,403,28,C.soft,'right');
         return;
     }
     if(m.page===5){
@@ -134,9 +134,9 @@ function sources(g,m){
 function draw(g,m){
     g.clear(C.base);
     header(g,m);
-    [summary,compare,sources,details,journal,exportQR,esim,atmProfiles][m.page](g,m);
+    [summary,compare,sources,details,journal,exportQR,esim,atmProfiles,localization][m.page](g,m);
 }
-module.exports={draw,bars};
+module.exports={draw,bars,faultPages};
 
 // A dash means no fresh sample. Zero is a valid status, including for SIM and LSC.
 function details(g,m){
@@ -310,5 +310,97 @@ function atmProfiles(g,m){
     const working=r.state==='connecting'||r.state==='reading';
     footer(g,m,working?'Дождитесь ответа перед экспортом QR':slots.length?'Получены записи из кэша ATM2    /    «QR» откроет отчёт':
         '«Снимок» читает D26E один раз. Снимок для сравнения останется прежним',
-        'Счётчики относятся к журналу выбранной линии. Ошибка чтения D26E не означает отсутствие SIM.',C.cyan);
+        '«Экран» откроет статусы локализации SIM. Ошибка D26E не означает отсутствие SIM.',C.cyan);
+}
+
+function faultRows(r){
+    const L=require('./localization'),rows=[];
+    const reasons={8:'Отказ регистрации',1:'Нет сети',2:'Нет данных',12:'Сброс SIM'};
+    const sua={0x1001:'SUA отключён',0x1002:'Ожидание сети',0x1003:'Ожидание MCC',
+        0x1004:'Готово к отправке',0x1005:'Ожидание завершения',0x1006:'Активация закрыта',
+        0x100a:'Нельзя отправить',0x100b:'Сбой отправки',0x100c:'Ожидание ответа',
+        0x1120:'Ожидание',0x1130:'Парковка, поиск сети',0x1131:'Парковка, обновление',
+        0x1140:'Смена, поиск сети',0x1141:'Смена, согласование',0x1148:'Смена завершена',0x1150:'Возврат',0x1160:'Внутренняя ошибка'};
+    const fallback={17:'Нет сети',18:'Сбой ответа',19:'Сбой согласования',20:'Ошибка HTTP',21:'Сбой обновления',23:'Нет данных SM-SR',32:'Возврат по команде'};
+    function add(label,value,name){
+        rows.push({label,detail:true,name:name||'Код из записи',value:'0x'+('0000'+value.toString(16).toUpperCase()).slice(label==='E383'?-4:-2)});
+    }
+    for(const key of ['dtc','info']){
+        const o=r[key]||{},label=key==='dtc'?'Ошибки':'Инфо';
+        if(o.state!=='ok'){rows.push({label,error:o});continue;}
+        if(!o.matches.length)rows.push({label,name:'Нет совпадений',value:'—'});
+        for(const row of o.matches){
+            const active=o.availability&row.status&1;
+            rows.push({label:row.code,name:L.faults[row.code],active,
+                value:active?'Активна':row.status&o.availability&8?'Подтверждена':'Ожидает'});
+            const sub=({'03178A':'network',B7F352:'fallback',B7F353:'sua'})[row.code];
+            if(!sub)continue;
+            const x=r[sub]||{};
+            if(!x.records){rows.push({label:'Запись',error:x});continue;}
+            for(const item of x.records){
+                if(item.cdReason!==undefined)add('17F0',item.cdReason,(reasons[item.cdReason]||'Код BMW')+(item.domain?' / '+item.domain:''));
+                else if(item.ps!==undefined)rows.push({label:'17F5',name:'Регистрация PS / CS',value:item.ps+' / '+item.cs});
+                if(item.suaState!==undefined)add('E383',item.suaState,sua[item.suaState]);
+                if(item.fallbackReason!==undefined)add('E382',item.fallbackReason,fallback[item.fallbackReason]);
+            }
+        }
+    }
+    return rows;
+}
+function faultPages(r){return Math.max(1,Math.ceil(faultRows(r).length/4));}
+function localization(g,m){
+    const r=m.localization||{state:'idle'};
+    const states=['Неизвестно','Выполняется','Завершено','Ошибка','Не запущено','Неизвестный профиль','Ожидание парковки'];
+    const errors={connecting:'Связь с TASU',reading:'Ожидание ATM2',noInterface:'Нет интерфейса',
+        offline:'Нет связи с TASU',timeout:'Нет ответа',transport:'Ошибка TASU',cancelled:'Отменено',
+        occupied:'Диагностика занята',format:'Неизвестный формат',unsupportedMask:'Маска недоступна',
+        noRecords:'Нет полей',skipped:'Пропущено',invalid:'Нет значения (FF)'};
+    function error(x){
+        if(!x||!x.state)return r.state==='reading'?'В очереди':'Нет чтения';
+        if(x.state==='rejected')return 'Отказ   NRC 0x'+('0'+x.nrc.toString(16).toUpperCase()).slice(-2);
+        return errors[x.state]||'—';
+    }
+    function panel(x,width,title,info){
+        g.roundRect(x,80,width,300,18,C.panel);
+        text(g,title,x+24,123,width-265,29,C.cyan);
+        text(g,info,x+width-24,123,210,24,C.muted,'right');
+        g.fillRect(x+24,141,width-48,2,C.line);
+    }
+    panel(30,765,'Операции с SIM',r.at?J.stamp(r.at):'ATM2');
+    [['Загрузка','A0EF',r.download],['Переключение','A0EE',r.switch]].forEach(([label,id,o],i)=>{
+        const y=188+72*i,ok=o&&o.state==='ok';
+        text(g,label,54,y,275,29,C.white);
+        text(g,id,54,y+28,190,22,C.muted);
+        text(g,ok?'0'+o.status+'   '+states[o.status]:error(o),770,y+10,418,29,
+            !ok?C.soft:o.status===2?C.good:o.status===3||o.status===5?C.bad:C.white,'right');
+    });
+    g.fillRect(54,306,717,2,C.line);
+    text(g,'MCC в имени загрузки',54,352,488,26,C.soft);
+    text(g,r.download&&r.download.targetMcc||'—',770,352,192,29,C.white,'right');
+    const rows=faultRows(r),pages=faultPages(r);
+    const page=(m.profilePage||0)%pages;
+    panel(815,755,'Сеть и SIM',pages>1?'Лист '+(page+1)+' / '+pages:'Память ATM2');
+    if(r.state==='idle'){
+        text(g,'Ошибки и события',840,217,700,34,C.white);
+        text(g,'Регистрация, загрузка, возврат профиля',840,272,700,27,C.soft);
+        text(g,'Сведения из сохранённых записей ATM2',840,325,700,24,C.muted);
+    }else{
+        rows.slice(page*4,page*4+4).forEach((row,i)=>{
+            const y=187+i*54;
+            if(i%2)g.fillRect(826,y-35,732,49,C.stripe);
+            text(g,row.label,840,y,129,26,row.detail?C.muted:C.cyan);
+            if(row.error)text(g,error(row.error),1545,y,530,26,C.soft,'right');
+            else{
+                text(g,row.name,982,y,376,25,C.white);
+                text(g,row.value,1545,y,178,23,row.active?C.bad:row.detail?C.cyan:C.soft,'right');
+            }
+        });
+    }
+    const waiting=r.state==='reading',idle=r.state==='idle';
+    const title=idle?'На стоянке нажмите «Снимок» для проверки SIM и сети':
+        waiting?'Идёт проверка ATM2. Оставайтесь на этом экране':
+        ({ok:'Проверка завершена',partial:'Получена часть ответов',failed:'Нет распознанных ответов',cancelled:'Проверка отменена'}[r.state]||'Проверка')+
+        (pages>1?'    /    «Линия» листает записи':'')+'    /    «QR» откроет отчёт';
+    footer(g,m,title,idle?'Загрузка и переключение профилей не запускаются. Сохранённый снимок останется прежним.':
+        'NRC относится к диагностике. Точная причина отказа мобильной сети недоступна.',r.state==='ok'?C.good:idle||waiting?C.cyan:C.warn);
 }

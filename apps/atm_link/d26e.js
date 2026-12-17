@@ -42,7 +42,9 @@ function errorState(code){
         'EXCLUSIVE_MODE_REQUESTED','EXCLUSIVE_MODE_ACTIVE','EXCLUSIVE_MODE_OCCUPIED','EXCLUSIVE_MODE_PENDING'].indexOf(code)>=0)return {state:'occupied'};
     return {state:'transport'};
 }
-function receive(v){
+function receive(v,key){
+    key=key||'d26e';
+    const sid=key==='d26e'?0x22:(key==='download'||key==='switch')?0x31:0x19;
     if(!v)return null;
     const failure=errorState(v.errorCode);
     if(failure)return failure;
@@ -51,15 +53,21 @@ function receive(v){
     const b=Buffer.from(bytes);
     if(b[0]!==0xf0||b[1]!==0xf2||b[2]!==0x71||b[6]!==0x61)return null;
     if(b.readUInt16BE(7)!==b.length-9||b.length<12)return {state:'format'};
-    if(b[9]===0x7f&&b[10]===0x22){
+    if(b[9]===0x7f&&b[10]===sid){
         if(b.length!==12)return {state:'format'};
         return b[11]===0x78?null:{state:'rejected',nrc:b[11]};
+    }
+    if(key!=='d26e'){
+        const result=require('./localization').positive(key,b.slice(9));
+        if(result&&result.state==='format')result.udsLength=b.length-9;
+        return result;
     }
     if(b[9]!==0x62||b[10]!==0xd2||b[11]!==0x6e)return null;
     return decode(b.slice(12));
 }
 class Reader{
-    constructor(signals,change){
+    constructor(signals,change,key){
+        this.key=key||'d26e';
         this.signals=signals;this.change=change;
         this.result={state:'idle'};this.job=null;this.last=null;
     }
@@ -83,8 +91,8 @@ class Reader{
             clearTimeout(job.timer);
             job.timer=setTimeout(()=>finish({state:'timeout'}),6500);
             this.result={state:'reading'};this.change();
-            Promise.resolve().then(()=>this.job===job?job.channel.read():null).then(r=>{
-                const error=errorState(r&&r.TasuErrorEnum);
+            Promise.resolve().then(()=>this.job===job?job.channel.read(this.key):null).then(r=>{
+                const error=errorState(r&&typeof r==='object'?r.TasuErrorEnum:r);
                 if(error)finish(error);
             }).catch(()=>finish({state:'transport'}));
         };
@@ -93,7 +101,7 @@ class Reader{
         job.timer=setTimeout(()=>finish({state:'offline'}),5000);
         Promise.resolve().then(()=>this.signals.atmStatusChannel(v=>{
             if(this.job!==job||!job.sent)return;
-            try{const r=receive(v);if(r)finish(r);}catch(e){finish({state:'format'});}
+            try{const r=receive(v,this.key);if(r)finish(r);}catch(e){finish({state:'format'});}
         },a=>{
             if(this.job!==job)return;
             job.available=a;

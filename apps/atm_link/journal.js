@@ -83,12 +83,13 @@ function events(rows){
     }
     return result;
 }
-function report(v,saved,history,now,d26e){
+function report(v,saved,history,now,d26e,localization){
     const rows=history.slice(-limit).map(r=>stamped(r,r.at));
-    return {app:'ATM Link',version:'1.3.0',utc:new Date(now).toISOString(),
+    return {app:'ATM Link',version:'1.4.0',utc:new Date(now).toISOString(),
         current:stamped(v,v.at),d26e:d26e||{state:'idle'},events:events(rows),esim:v.esim||null,saved:saved?stamped(saved,saved.at):null,
+        localization:localization||{state:'idle'},
         available:Object.keys(v.counts).reduce((a,k)=>{if(/^(Telephone[12]|RemoteServices1|Provisioning1|DataCommunication1)$/.test(k)&&Number.isInteger(v.counts[k]))a[k]=v.counts[k];return a;},{}),
         history:rows,
-        units:'at = Unix ms. cs/ps = SOME/IP registration states, not network reject causes. code = observed PLMN. home = SMCC + SMNC. events compare known readings by line. IMS and network reject cause not supplied. D26E is one cached ATM read (04=active). data = MGU connection. Missing fields are unknown. esim.selector is cSIM only, not a D26E inventory. Profile status 0=enabled, 1=disabled. Indices are local to this list. Proxy and modem are separate sources.'};
+        units:'at = Unix ms. cs/ps = SOME/IP registration states, not network reject causes. code = observed PLMN. home = SMCC + SMNC. events compare known readings by line. IMS and network reject cause not supplied. localization: A0EF download and A0EE switch result codes 0 unknown, 1 running, 2 complete, 3 error, 4 not started, 5 unknown profile, 6 waiting for parking. targetMcc is a reported name only. dtc and info are filtered FS and IS records (mask 0x0C). network/fallback/sua are stored snapshots only. cdReason is BMW 17F0, not a modem reject cause. Snapshot PS and CS use PRG codes. NRC is a diagnostic refusal. D26E is one cached ATM read (04=active). data = MGU connection. Missing fields are unknown. esim.selector is cSIM only, not a D26E inventory. Profile status 0=enabled, 1=disabled. Indices are local to this list. Proxy and modem are separate sources.'};
 }
 module.exports={Journal,report,stamp,clean,events};

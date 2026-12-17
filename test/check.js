@@ -87,6 +87,8 @@ async function live(){
     hu.feed(m.services.EsimProxy.iface,'roamingEnabled',false);
     await click('LINE');await click('PAGE');await click('SAVE');
     eq(ctrl.readSaved(savePath),first);
+    await click('PAGE');await click('SAVE');await click('SAVE');
+    eq(ctrl.readSaved(savePath),first);
     await click('QR');check(fs.existsSync(history));
     await click('PAGE');await click('LINE');await click('LINE');
     cb.registerState({packetSwitchedNetworkRegisterState:1});

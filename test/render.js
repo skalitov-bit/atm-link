@@ -81,3 +81,12 @@ view.page=7;view.d26e={state:'idle'};png('atm-idle',view);
 view.d26e={state:'rejected',nrc:0x31,at:now};png('atm-denied',view);
 view.d26e={state:'ok',at:now,slots:[{slot:1,status:4,mcc:'262'},{slot:2,status:2,mcc:'310'},{slot:3,status:1}]};
 png('atm',view);
+
+view.page=8;view.localization={state:'idle'};png('loc-idle',view);
+view.localization={state:'partial',at:now,info:{state:'ok',availability:255,matches:[]},download:{state:'ok',status:4},
+    switch:{state:'rejected',nrc:0x24},dtc:{state:'ok',availability:255,matches:[]}};
+png('loc-partial',view);
+view.localization={state:'ok',at:now,info:{state:'ok',availability:255,matches:[]},download:{state:'ok',status:3,targetMcc:'250'},
+    switch:{state:'ok',status:6},dtc:{state:'ok',availability:255,matches:[
+        {code:'03178A',status:9},{code:'B7F30E',status:8}]},network:{state:'ok',records:[{record:1,cdReason:8,domain:'PS'}]}};
+png('loc',view);

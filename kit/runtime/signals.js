@@ -112,7 +112,20 @@ async function watch(iface, instance, handlers, log, opts) {
     }
     return res;
 }
-// Only the ATM2 profile-status read is exposed to the UI. No generic request API.
+// Fixed ATM2 reads only. InternalTasu expects all bytes after SID in udsData.
+function atmRead(key){
+    switch(key){
+    case 'd26e':return [0x22,0xd2,0x6e];
+    case 'download':return [0x31,0x03,0xa0,0xef]; // requestRoutineResults only
+    case 'switch':return [0x31,0x03,0xa0,0xee];
+    case 'dtc':return [0x19,0x02,0x0c]; // FS_LESEN, pending or confirmed
+    case 'info':return [0x19,0x17,0x0c,0x01]; // IS_LESEN
+    case 'network':return [0x19,0x04,0x03,0x17,0x8a,0xff];
+    case 'fallback':return [0x19,0x04,0xb7,0xf3,0x52,0xff];
+    case 'sua':return [0x19,0x04,0xb7,0xf3,0x53,0xff];
+    default:throw Error('Unsupported ATM2 read');
+    }
+}
 async function atmStatusChannel(onResponse,onAvailability){
     if (!someip) throw Error('unavailable');
     const config=loadConfig('com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu');
@@ -131,10 +144,11 @@ async function atmStatusChannel(onResponse,onAvailability){
         await nativeTick(()=>p.subscribe({name:'sendTasuResponse',onReceive:v=>{if(active)onResponse(v);}}));
         await nativeTick(()=>p.subscribeToAvailability(v=>{if(active)onAvailability(!!v);}));
         if(p.isAvailable&&p.isAvailable())onAvailability(true);
-        return {close,read:()=>nativeTick(()=>{
+        return {close,read:key=>nativeTick(()=>{
             if(!active)throw Error('closed');
+            const bytes=atmRead(key);
             return p.callMethod('sendTasuRequest',{sourceAddress:0xf2,targetAddress:0x61,
-                serviceID:0x22,subroutineID:0,udsDataLength:2,udsData:Buffer.from([0xd2,0x6e]),deadlockTime:0},3500);
+                serviceID:bytes[0],subroutineID:0,udsDataLength:bytes.length-1,udsData:Buffer.from(bytes.slice(1)),deadlockTime:0},3500);
         })};
     }catch(e){close();throw e;}
 }

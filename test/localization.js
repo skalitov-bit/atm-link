@@ -1,0 +1,145 @@
+'use strict';
+const fs=require('fs'),vm=require('vm'),path=require('path'),assert=require('assert'),Module=require('module');
+const {Batch,positive}=require('../apps/atm_link/localization'),{receive}=require('../apps/atm_link/d26e');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const b=hex=>Buffer.from(hex.replace(/ /g,''),'hex');
+const privateId='89123456789012345678';
+const rr=(key,name,status)=>Buffer.concat([b(key==='download'?'7103a0ef':'7103a0ee'),Buffer.from(name),Buffer.from([0,status])]);
+function frame(value,source=97){
+    const header=b('f0f271000000610000');header[6]=source;
+    header.writeUInt16BE(value.length,7);
+    return {udsResponse:Buffer.concat([header,value]),errorCode:0};
+}
+const read=(key,hex)=>receive(frame(typeof hex==='string'?b(hex):hex),key);
+const ok=rr('download','250',3);
+assert.deepStrictEqual(read('download',ok),{state:'ok',status:3,targetMcc:'250'});
+assert.deepStrictEqual(read('switch',rr('switch',privateId,2)),{state:'ok',status:2});
+assert.deepStrictEqual(read('download',rr('download',privateId,2)),{state:'ok',status:2});
+assert.strictEqual(read('switch',rr('switch','',6)).status,6);
+assert.strictEqual(read('download',rr('download','',6)).state,'format');
+assert.strictEqual(read('download',rr('download','',255)).state,'invalid');
+assert.strictEqual(receive(frame(ok,98),'download'),null);
+assert.strictEqual(read('switch',ok),null);
+assert.strictEqual(read('download','7101a0ef0002'),null);
+assert.strictEqual(read('download','7103a0ef00310003').state,'format');
+assert.strictEqual(read('download','7103a0ef0103').state,'format');
+assert.strictEqual(read('download','7f3178'),null);
+assert.strictEqual(read('download','7f1931'),null);
+assert.deepStrictEqual(read('switch','7f3124'),{state:'rejected',nrc:36});
+assert.strictEqual(read('dtc','5902ff03178a').state,'format');
+assert.strictEqual(read('dtc','5902ff03178a01').state,'format');
+assert.strictEqual(read('dtc','590200').state,'unsupportedMask');
+assert.strictEqual(read('info','591702ffb7f31408'),null);
+assert.deepStrictEqual(read('dtc','5902ffb7f31408abcdef0c').matches,[]);
+assert.deepStrictEqual(read('info','591701ffb7f3140803178a08').matches,[{code:'B7F314',status:8}]);
+const network=Buffer.concat([b('590403178a090106170000000117f00817f54217f6'),Buffer.from('Paket Switch'.padEnd(20,'\0')),
+    b('17f7'),Buffer.from(privateId),b('17f1'),Buffer.from('0000000000'),b('020117f00c')]);
+assert.deepStrictEqual(read('network',network).records,[{record:1,cdReason:8,ps:2,cs:4,domain:'PS'},{record:2,cdReason:12}]);
+assert.strictEqual(read('sua',network),null);
+assert.strictEqual(read('network','590403178a090101000017f008').state,'format');
+assert.strictEqual(read('network',network.slice(0,-1)).state,'format');
+assert.strictEqual(read('network','590403178a0901011700000000').state,'noRecords');
+const responses={
+    '3103a0ef':ok,'3103a0ee':rr('switch',privateId,2),
+    '19020c':b('5902ff03178a09b7f35208b7f35304abcdef0c'),
+    '19170c01':b('591701ffb7f31408'),
+    '190403178aff':network,'1904b7f352ff':b('5904b7f352080101e38217'),
+    '1904b7f353ff':b('5904b7f353080101e3831148')
+};
+function transport(handler){
+    const sent=[];let closed=0;
+    const src=path.resolve('dist/atm_link/source/javascript/kit/signals.js');
+    const imports={path,fs:{readFileSync(){return '{}';}},someip:{buildProxy:async()=>{
+        let rx;
+        return {init(){},isAvailable:()=>true,subscribe(o){rx=o.onReceive;},
+            subscribeToAvailability(fn){fn(true);},shutdown(){closed++;},
+            callMethod(method,args){
+                assert.strictEqual(method,'sendTasuRequest');
+                assert.strictEqual(args.sourceAddress,242);assert.strictEqual(args.targetAddress,97);
+                assert.strictEqual(args.subroutineID,0);assert.strictEqual(args.udsDataLength,args.udsData.length);
+                const q=args.serviceID.toString(16)+args.udsData.toString('hex');
+                sent.push(q);assert(responses[q]||q==='22d26e');
+                return handler(q,rx);
+            }};
+    }}};
+    const mod={exports:{}};
+    vm.runInNewContext(Module.wrap(fs.readFileSync(src,'utf8')),{Buffer,setImmediate})(mod.exports,k=>imports[k],mod,src,path.dirname(src));
+    const batch=new Batch(mod.exports,()=>{});
+    return {batch,sent,closed:()=>closed,adapter:mod.exports};
+}
+async function run(t){
+    assert(t.batch.start());assert(!t.batch.start());
+    for(let i=0;t.batch.running&&i<300;i++)await sleep(20);
+    assert(!t.batch.running);assert(!t.batch.start());
+    return t.batch.result;
+}
+async function controllerTest(){
+    const base=path.resolve('dist/atm_link/source/javascript');
+    const {Canvas}=require('../kit/runtime/canvas');
+    const {Share}=require(path.join(base,'share'));
+    const original=Share.prototype.open,buttons={};
+    const temp=fs.mkdtempSync(path.join(require('os').tmpdir(),'atm-link-flow-'));
+    let show,exported;
+    const t=transport((q,rx)=>{
+        if(q==='22d26e')rx(frame(Buffer.concat([b('62d26e310004'),Buffer.from(privateId+'\x00310170987654321\x00')])));
+        else rx(frame(responses[q]));
+    });
+    const ctx={signals:Object.assign({},t.adapter,{watch:async()=>({})}),log:{warn(msg){throw Error(msg);}},
+        dataDir:temp,canvas:(w,h)=>new Canvas(w,h),ui:{onClick(k,fn){buttons[k]=fn;},
+        onVisible(fn){show=on=>fn('MAIN',on);},isVisible:()=>false,image:()=>{}}};
+    Share.prototype.open=function(report){exported=report;};
+    try{
+        const ctrl=require(path.join(base,'controller')).start(ctx);
+        show(true);
+        for(let i=0;i<6;i++)buttons.PAGE();
+        assert.strictEqual(ctrl.state().page,7);assert.strictEqual(t.sent.length,0);
+        buttons.SAVE();
+        for(let i=0;i<30&&ctrl.state().d26e.state!=='ok';i++)await sleep(20);
+        assert.strictEqual(ctrl.state().d26e.slots[0].mcc,'310');
+        buttons.PAGE();assert.strictEqual(ctrl.state().page,8);
+        buttons.SAVE();buttons.QR();assert(!exported);
+        for(let i=0;ctrl.state().localization.state==='reading'&&i<300;i++)await sleep(20);
+        assert.strictEqual(ctrl.state().localization.state,'ok');
+        buttons.LINE();assert.strictEqual(ctrl.state().profilePage,1);
+        buttons.QR();assert.strictEqual(ctrl.state().page,5);
+        assert.strictEqual(exported.localization.download.targetMcc,'250');
+        assert.strictEqual(exported.d26e.slots[0].status,4);
+        assert(!JSON.stringify(exported).includes(privateId));assert.strictEqual(t.sent.length,8);
+        show(false);
+        assert.strictEqual(ctrl.state().localization.state,'idle');
+    }finally{
+        if(show)show(false);Share.prototype.open=original;
+        const file=path.join(temp,'atm-link-history.json');
+        if(fs.existsSync(file))fs.unlinkSync(file);
+        fs.rmdirSync(temp);
+    }
+}
+async function test(){
+    const t=transport((q,rx)=>{rx(frame(responses[q]));return {TasuErrorEnum:0};});
+    assert.strictEqual(t.sent.length,0);
+    const all=await run(t);
+    assert.deepStrictEqual(t.sent,Object.keys(responses));assert.strictEqual(t.closed(),7);
+    assert.strictEqual(all.state,'ok');assert.strictEqual(all.fallback.records[0].fallbackReason,23);
+    assert.strictEqual(all.sua.records[0].suaState,0x1148);
+    assert.strictEqual(all.info.matches[0].code,'B7F314');
+    assert.strictEqual(all.dtc.matches.length,3);
+    assert(!JSON.stringify(all).includes(privateId));assert(!JSON.stringify(all).includes('ABCDEF'));
+    const channel=await t.adapter.atmStatusChannel(()=>{},()=>{});
+    await assert.rejects(channel.read('start'),/Unsupported/);channel.close();assert.strictEqual(t.sent.length,7);
+    t.batch.reset();assert.strictEqual(t.batch.result.state,'idle');
+    const partial=transport((q,rx)=>{
+        if(q==='3103a0ef')return {TasuErrorEnum:'TIMEOUT_ERROR'};
+        rx(frame(q==='19020c'?b('5902ff'):b('7f1931')));
+    });
+    const res=await run(partial);
+    assert.deepStrictEqual(partial.sent,['3103a0ef','19020c','19170c01']);
+    assert.strictEqual(res.switch.state,'skipped');assert.strictEqual(res.state,'partial');assert.strictEqual(res.info.nrc,49);
+    const busy=transport(()=>({TasuErrorEnum:'EXCLUSIVE_MODE_ACTIVE'}));
+    assert.strictEqual((await run(busy)).state,'failed');assert.strictEqual(busy.sent.length,1);
+    const cancel=transport((q,rx)=>rx(frame(ok)));
+    cancel.batch.start();await sleep(80);cancel.batch.cancel();await sleep(400);
+    assert.strictEqual(cancel.sent.length,1);assert.strictEqual(cancel.batch.result.state,'cancelled');
+    await controllerTest();
+    console.log('Localization: fixed reads, filters, snapshots, timeouts, partial results, privacy and cancellation OK');
+}
+test().catch(e=>{console.error(e);process.exitCode=1;});

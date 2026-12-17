@@ -31,7 +31,7 @@ async function run(){
  const report=J.report(v,v,j.rows,t);
  assert(!/PRIVATE|operator|extra|vin/.test(JSON.stringify(report)));
  assert.strictEqual(J.report({counts:{},code:'0000000000000000'},null,[],t).current.code,undefined);
- assert.strictEqual(report.version,'1.3.0');
+ assert.strictEqual(report.version,'1.4.0');
  j.clear();assert(!fs.existsSync(file));assert.strictEqual(report.history.length,120);
  fs.rmdirSync(area);
  const wifi=()=>({address:'127.0.0.1',iface:'mock',mode:'car'});

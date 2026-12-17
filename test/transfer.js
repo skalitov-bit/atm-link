@@ -41,7 +41,7 @@ async function run(){
     const model=new (require('../apps/atm_link/model').Model)();
     const sel=model.list.find(s=>s.name==='SimProfileSelector');
     model.put(sel,'profiles',Array.from({length:255},(_,i)=>({profileStatus:i%2,lockStatus:false,iccid:'PRIVATE'})),now);
-    const full=J.report(Object.assign(model.view(now,1),rows[119]),rows[0],rows,now,{state:'ok',slots:[{slot:1,status:4,mcc:'310'}]});
+    const full=J.report(Object.assign(model.view(now,1),rows[119]),rows[0],rows,now,{state:'ok',slots:[{slot:1,status:4,mcc:'310'}]},{state:'partial',download:{state:'ok',targetMcc:'250',status:3},switch:{state:'rejected',nrc:36},network:{state:'ok',records:[{record:1,cdReason:8,domain:'PS'}]}});
     assert(full.events.length>900);
     assert.strictEqual(full.esim.selector.count,255);
     assert(!JSON.stringify(full).includes('PRIVATE'));
