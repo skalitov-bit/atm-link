@@ -24,18 +24,19 @@ function start(ctx) {
     const ui=ctx.ui, model=new M.Model(), file=path.join(ctx.dataDir,'atm-link-v1.json');
     const subs={},health={}, journal=new J.Journal(path.join(ctx.dataDir,'atm-link-history.json'));
     const share=new Share();
+    const reader=new (require('./d26e').Reader)(ctx.signals,()=>{dirty=true;});
     let report=null,qr=null,qrValue='',lastStatus='',lastCount=0;
     function sample(now){
         const a=model.view(now,1),b=model.view(now,2);
-        if(a.counts.Telephone1||(!b.counts.Telephone2&&a.fields&&!journal.last[2]))journal.observe(a,now);
-        if(b.counts.Telephone2)journal.observe(b,now);
+        if(a.home||a.counts.Telephone1||(!b.counts.Telephone2&&a.fields&&!journal.last[2]))journal.observe(a,now);
+        if(b.home||b.counts.Telephone2)journal.observe(b,now);
     }
     function stopShare(){
         share.close();report=null;qr=null;qrValue='';
     }
     function freeze(v,now){
         stopShare();sample(now);journal.flush(now,true);
-        report=J.report(v,saved,journal.rows,now);share.open(report);
+        report=J.report(v,saved,journal.rows,now,reader.result);share.open(report);
     }
     let saved=readSaved(file),chosen=0,profilePage=0,page=0,visible=false,init=false;
     let pending='',deadline=0,note='',noteUntil=0,dirty=true,lastRender=0,beat=null,poll=null;
@@ -49,7 +50,7 @@ function start(ctx) {
                 qrValue=value;
             }
         }
-        return {v:model.view(now,chosen,health),page:page,profilePage:profilePage,rows:journal.rows,failed:journal.failed,
+        return {v:model.view(now,chosen,health),page:page,profilePage:profilePage,d26e:reader.result,rows:journal.rows,failed:journal.failed,
             transfer:{qr:share.url?qr:null,report:report,status:share.status,downloads:share.downloads,
                left:Math.max(0,Math.ceil((share.expires-now)/1000))},saved:saved,chosen:chosen,health:health,note:now<noteUntil?note:''};
     }
@@ -75,6 +76,13 @@ function start(ctx) {
         const now=Date.now(),v=model.view(now,chosen,health);
         const confirm=pending===k&&now<deadline;
         pending='';note='';noteUntil=0;
+        if(page===7&&k==='SAVE'){
+            if(!reader.start())show('Между запросами нужно подождать 10 секунд');
+            render(true);return;
+        }
+        if(k==='QR'&&reader.job){
+            show('Подождите завершения чтения D26E');render(true);return;
+        }
         if(k==='QR'){
             if(page===5&&(share.status==='ready'||share.status==='starting')){
                 stopShare();page=0;
@@ -83,7 +91,7 @@ function start(ctx) {
         }
         if(k==='PAGE'){
             if(page===5){stopShare();page=0;}
-            else page=page===4?6:page===6?0:page+1;
+            else {if(page===7)reader.cancel();page=page===4?6:page===7?0:page+1;}
             profilePage=0;
         }else if(page===5){
             if(k==='SAVE'){freeze(v,now);}
@@ -144,13 +152,19 @@ function start(ctx) {
             s.fields.forEach(f=>{cb[f]=val=>{
                 if(!visible)return;
                 const now=Date.now();
+                delete health[s.key+'#'+f];
                 model.put(s,f,val,now);
                 sample(now);
                 health[s.key]='ok';dirty=true;
             };});
-            const opts={active:()=>visible,availability:a=>{
+            const opts={active:()=>visible,readError:f=>{
+                if(!visible)return;
+                if(f==='profiles'||s.name==='EsimProxy'||f==='nadInfo'){
+                    health[s.key+'#'+f]='error';dirty=true;
+                }
+            },availability:a=>{
                 health[s.key]=a?'ready':'offline';
-                if(!a)model.drop(s);
+                if(!a){model.drop(s);s.fields.forEach(f=>delete health[s.key+'#'+f]);}
                 dirty=true;
             }};
             Promise.resolve().then(()=>ctx.signals.watch(s.iface,s.instance,cb,ctx.log,opts)).then(h=>{
@@ -164,9 +178,10 @@ function start(ctx) {
         if(visible===on)return;
         if(!on){
             sample(Date.now());journal.flush(Date.now(),true);
-            stopShare();if(page===5)page=0;
+            stopShare();reader.reset();if(page===5)page=0;
         }
         visible=on;pending='';note='';model.reset();journal.reset();profilePage=0;
+        Object.keys(health).forEach(k=>{if(k.indexOf('#')>=0)delete health[k];});
         if(on){
             render(true);
             if(!init)connect();else refresh();

@@ -1,0 +1,111 @@
+'use strict';
+// CacheValueManagement.buildSimProfileDataForEDIABAS (018.003.020).
+// Consume both subscriber fields in memory. Do not retain bytes or text from the response.
+function decode(b){
+    if(!b.length||b.length>168)return {state:'format'};
+    let offset=0;
+    function field(){
+        const end=b.indexOf(0,offset);
+        if(end<0||end-offset>48)throw Error('field');
+        const s=b.toString('latin1',offset,end);
+        offset=end+1;
+        if(!/^[\x20-\x7e]*$/.test(s))throw Error('encoding');
+        return s.trim();
+    }
+    const slots=[];
+    try{
+        for(let i=1;i<=3;i++){
+            if(offset===b.length)break;
+            if(b.slice(offset).every(v=>v===0||v===255))break;
+            const name=field();
+            if(offset>=b.length)throw Error('status');
+            const status=b[offset++];
+            const first=field(),second=field();
+            if(name==='Busy on other command')return {state:'busy'};
+            if(name==='Sim profiles not available')return {state:'unavailable'};
+            if(!name&&!first&&!second&&(status===0||status===255))continue;
+            if(!name||!/^[a-f0-9]*$/i.test(first)||!/^[a-f0-9]*$/i.test(second))throw Error('layout');
+            const valid=status<=4;
+            const slot={slot:i,status:valid?status:null};
+            if(valid&&/^[1-9]\d{13,14}$/.test(second))slot.mcc=second.slice(0,3);
+            slots.push(slot);
+        }
+        if(!b.slice(offset).every(v=>v===0||v===255))throw Error('trailing');
+        if(!slots.length)return {state:'noRecords'};
+        return {state:slots.some(s=>s.status===null)?'partial':'ok',slots};
+    }catch(e){return {state:'format'};}
+}
+function errorState(code){
+    if(code===undefined||[0,1,'0','1','NO_ERROR','REQUEST_PENDING'].indexOf(code)>=0)return null;
+    if([3,'3','TIMEOUT_ERROR'].indexOf(code)>=0)return {state:'timeout'};
+    if([7,9,10,11,12,'7','9','10','11','12','APP_REQUEST_TEMPORARILY_NOT_ACCEPTED',
+        'EXCLUSIVE_MODE_REQUESTED','EXCLUSIVE_MODE_ACTIVE','EXCLUSIVE_MODE_OCCUPIED','EXCLUSIVE_MODE_PENDING'].indexOf(code)>=0)return {state:'occupied'};
+    return {state:'transport'};
+}
+function receive(v){
+    if(!v)return null;
+    const failure=errorState(v.errorCode);
+    if(failure)return failure;
+    const raw=v.udsResponse,bytes=raw&&raw.data?raw.data:raw;
+    if(!bytes||!Number.isInteger(bytes.length)||bytes.length<9||bytes.length>4096)return null;
+    const b=Buffer.from(bytes);
+    if(b[0]!==0xf0||b[1]!==0xf2||b[2]!==0x71||b[6]!==0x61)return null;
+    if(b.readUInt16BE(7)!==b.length-9||b.length<12)return {state:'format'};
+    if(b[9]===0x7f&&b[10]===0x22){
+        if(b.length!==12)return {state:'format'};
+        return b[11]===0x78?null:{state:'rejected',nrc:b[11]};
+    }
+    if(b[9]!==0x62||b[10]!==0xd2||b[11]!==0x6e)return null;
+    return decode(b.slice(12));
+}
+class Reader{
+    constructor(signals,change){
+        this.signals=signals;this.change=change;
+        this.result={state:'idle'};this.job=null;this.last=null;
+    }
+    start(){
+        if(this.job)return false;
+        const now=Date.now();
+        if(this.last!==null&&now>=this.last&&now-this.last<10000)return false;
+        this.last=now;
+        const job=this.job={sent:false,available:false};
+        const finish=r=>{
+            if(this.job!==job)return;
+            this.job=null;
+            clearTimeout(job.timer);
+            if(job.channel)job.channel.close();
+            this.result=Object.assign({at:Date.now()},r);
+            this.change();
+        };
+        const send=()=>{
+            if(this.job!==job||!job.channel||job.sent||!job.available)return;
+            job.sent=true;
+            clearTimeout(job.timer);
+            job.timer=setTimeout(()=>finish({state:'timeout'}),6500);
+            this.result={state:'reading'};this.change();
+            Promise.resolve().then(()=>this.job===job?job.channel.read():null).then(r=>{
+                const error=errorState(r&&r.TasuErrorEnum);
+                if(error)finish(error);
+            }).catch(()=>finish({state:'transport'}));
+        };
+        job.finish=finish;
+        this.result={state:'connecting'};this.change();
+        job.timer=setTimeout(()=>finish({state:'offline'}),5000);
+        Promise.resolve().then(()=>this.signals.atmStatusChannel(v=>{
+            if(this.job!==job||!job.sent)return;
+            try{const r=receive(v);if(r)finish(r);}catch(e){finish({state:'format'});}
+        },a=>{
+            if(this.job!==job)return;
+            job.available=a;
+            if(!a&&job.sent)finish({state:'offline'});
+            else send();
+        })).then(ch=>{
+            if(this.job!==job){ch.close();return;}
+            job.channel=ch;send();
+        }).catch(()=>finish({state:'noInterface'}));
+        return true;
+    }
+    cancel(){if(this.job)this.job.finish({state:'cancelled'});}
+    reset(){this.cancel();this.result={state:'idle'};}
+}
+module.exports={Reader,decode,receive};

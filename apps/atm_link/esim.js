@@ -95,6 +95,14 @@ function collect(list,bins,health,now,ttl){
             }
             result.selector=selector;
         }else if(s.name==='EsimProxy')result.proxy=source(b,h,now,ttl);
+        const info=s.name==='Telephone'?result.modems[s.instance]:s.name==='EsimProxy'?result.proxy:
+            s.name==='SimProfileSelector'?result.selector:null;
+        if(!info)continue;
+        const errors=s.fields.filter(f=>health[s.key+'#'+f]==='error');
+        if(errors.length){
+            info.failedFields=errors;
+            if(info.state==='waiting')info.state='readError';
+        }else if(info.state==='waiting'&&h==='ready')info.state='noValue';
     }
     return result;
 }

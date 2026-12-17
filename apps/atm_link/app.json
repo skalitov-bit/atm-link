@@ -1,10 +1,10 @@
 {
   "id": "atm_link",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "title": "ATM Link",
   "loggingId": "ATML",
   "vendor": "custom",
-  "description": "Профили eSIM, состояние модема, сеть и ConnectedDrive. Полный отчёт по QR через Wi-Fi автомобиля.",
+  "description": "Диагностика ATM2, проверка D26E, профили eSIM, журнал домашней сети и отчёт JSON по QR.",
   "mguHmi": [
     "ID7"
   ],
@@ -56,6 +56,16 @@
       "roamingEnabled": "rs",
       "telephonyEnabled": "rs",
       "signalStrength": "rs"
+    },
+    "com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu": {
+      "_instances": "SystemFunctionsInternalTasuInst1",
+      "_methods": [
+        "sendTasuRequest"
+      ],
+      "_broadcasts": [
+        "sendTasuResponse"
+      ],
+      "_optional": "ATM2 D26E readout"
     }
   },
   "screens": [

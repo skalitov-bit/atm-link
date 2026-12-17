@@ -85,7 +85,9 @@ async function watch(iface, instance, handlers, log, opts) {
             if (cfg.fields && cfg.fields[f] && cfg.fields[f].getter) {
                 try { Promise.resolve(p.getValue(f, 3000)).then((v) => {
                     if (id === epoch && seq[f] === ticket && (!opts || !opts.active || opts.active())) handlers[f](v);
-                }).catch(() => {}); } catch (e) {}
+                }).catch(() => {
+                    if(id===epoch&&seq[f]===ticket&&opts&&opts.readError)opts.readError(f);
+                }); } catch (e) {if(opts&&opts.readError)opts.readError(f);}
             }
         });
         await nativeTick(() => {
@@ -110,4 +112,30 @@ async function watch(iface, instance, handlers, log, opts) {
     }
     return res;
 }
-module.exports = { watch };
+// Only the ATM2 profile-status read is exposed to the UI. No generic request API.
+async function atmStatusChannel(onResponse,onAvailability){
+    if (!someip) throw Error('unavailable');
+    const config=loadConfig('com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu');
+    const p=await nativeTick(async()=>{
+        const proxy=await someip.buildProxy(config,'SystemFunctionsInternalTasuInst1');
+        await proxy.init();
+        return proxy;
+    });
+    let active=true;
+    const close=()=>{
+        if(!active)return;
+        active=false;
+        nativeTick(()=>p.shutdown&&p.shutdown()).catch(()=>{});
+    };
+    try{
+        await nativeTick(()=>p.subscribe({name:'sendTasuResponse',onReceive:v=>{if(active)onResponse(v);}}));
+        await nativeTick(()=>p.subscribeToAvailability(v=>{if(active)onAvailability(!!v);}));
+        if(p.isAvailable&&p.isAvailable())onAvailability(true);
+        return {close,read:()=>nativeTick(()=>{
+            if(!active)throw Error('closed');
+            return p.callMethod('sendTasuRequest',{sourceAddress:0xf2,targetAddress:0x61,
+                serviceID:0x22,subroutineID:0,udsDataLength:2,udsData:Buffer.from([0xd2,0x6e]),deadlockTime:0},3500);
+        })};
+    }catch(e){close();throw e;}
+}
+module.exports = { watch, atmStatusChannel };

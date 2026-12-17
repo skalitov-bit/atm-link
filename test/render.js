@@ -77,3 +77,7 @@ const proxy=demo.list.find(s=>s.name==='EsimProxy');
 const example={status:0,lockStatus:{lockReason:0},dataEnabled:true,roamingEnabled:false,telephonyEnabled:true};
 Object.keys(example).forEach(f=>demo.put(proxy,f,example[f],now));
 view.v=demo.view(now,0);png('esim',view);
+view.page=7;view.d26e={state:'idle'};png('atm-idle',view);
+view.d26e={state:'rejected',nrc:0x31,at:now};png('atm-denied',view);
+view.d26e={state:'ok',at:now,slots:[{slot:1,status:4,mcc:'262'},{slot:2,status:2,mcc:'310'},{slot:3,status:1}]};
+png('atm',view);

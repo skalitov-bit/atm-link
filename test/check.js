@@ -22,7 +22,7 @@ function unit() {
         for(const f of a.fields)eq(p.attributes[f],'rs');
         eq(p.methods||[],a.name==='Provisioning'?['getValueJSON','setFilterForProvisioningData']:[]);
     }
-    eq(Object.keys(spec.signals).length,6);
+    eq(Object.keys(spec.signals).length,7);
     eq(m.parse('registerState',{registerStateStructure:{circuitSwitchedNetworkRegisterState:{value:0},packetSwitchedNetworkRegisterState:'REGISTRATION_DENIED'}}),{cs:0,ps:3});
     eq(m.parse('registerState',{value:[{packetSwitchedNetworkRegisterState:1}]}).ps,1);
     eq(m.parse('lockState',0).sim,0);
@@ -85,7 +85,9 @@ async function live(){
     eq(hu.subs[sel].length,1);
     hu.feed(sel,'profiles',Array.from({length:6},(_,i)=>({profileStatus:i%2,lockStatus:false})));
     hu.feed(m.services.EsimProxy.iface,'roamingEnabled',false);
-    await click('LINE');await click('QR');check(fs.existsSync(history));
+    await click('LINE');await click('PAGE');await click('SAVE');
+    eq(ctrl.readSaved(savePath),first);
+    await click('QR');check(fs.existsSync(history));
     await click('PAGE');await click('LINE');await click('LINE');
     cb.registerState({packetSwitchedNetworkRegisterState:1});
     await click('SAVE');eq(ctrl.readSaved(savePath).ps,3);

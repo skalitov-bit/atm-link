@@ -4,7 +4,7 @@ const hotspot=require('./share-network');
 function page(count){
     return '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
       '<title>ATM Link · Диагностика</title><style>body{background:#071423;color:white;font:18px/1.5 system-ui;margin:10vh auto;max-width:28em;padding:24px}b{color:#52d9ff}a{display:block;color:#071423;background:#52d9ff;padding:16px;border-radius:12px;text-align:center;text-decoration:none;font-weight:bold}p{color:#bfd1e7}</style>'+
-      '<b>ATM LINK &nbsp; / &nbsp; 1.2.0</b><h1>Отчёт о связи</h1><p>Показания сети и eSIM на момент открытия QR, сохранённый снимок и журнал. Записей в журнале — '+count+'.</p>'+
+      '<b>ATM LINK &nbsp; / &nbsp; 1.3.0</b><h1>Отчёт о связи</h1><p>Показания сети и eSIM на момент открытия QR, сохранённый снимок и журнал. Записей в журнале — '+count+'.</p>'+
       '<a download href="report.json">Скачать полный отчёт JSON</a><p>В отчёте есть время и коды сетей. Передавайте файл только тем, кому доверяете. Оставьте экран QR открытым до завершения загрузки.</p></html>';
 }
 class Share{
@@ -30,6 +30,7 @@ class Share{
             if(!n)return stop('wifi');
             const token=require('crypto').randomBytes(16).toString('hex');
             this.body=JSON.stringify(report,null,2)+'\n';
+            if(Buffer.byteLength(this.body)>262144)this.body=JSON.stringify(report)+'\n';
             if(Buffer.byteLength(this.body)>262144)return stop('size');
             this.count=report.history.length;this.downloads=0;
             this.filename='ATM-Link-diagnostics-'+report.utc.replace(/[^0-9TZ]/g,'-')+'.json';

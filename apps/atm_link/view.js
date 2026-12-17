@@ -37,12 +37,12 @@ function header(g,m){
     bars(g,30,51,32,5,C.cyan,C.line);
     text(g,'ATM LINK',87,50,189,34,C.white);
     g.fillRect(277,19,2,36,C.line);
-    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM'][m.page],307,50,305,34,C.white);
-    const pos=m.page===5?6:m.page===6?5:m.page;
-    for(let i=0;i<7;i++)g.roundRect(614+26*i,32,20,7,3,i===pos?C.cyan:C.line);
-    if(m.page===6){
+    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E'][m.page],307,50,305,34,C.white);
+    const pos=m.page===5?7:m.page>5?m.page-1:m.page;
+    for(let i=0;i<8;i++)g.roundRect(614+23*i,32,17,7,3,i===pos?C.cyan:C.line);
+    if(m.page===6||m.page===7){
         text(g,'Только чтение',1120,47,319,28,C.cyan,'right');
-        text(g,'Профили и модем',1560,47,403,28,C.soft,'right');
+        text(g,m.page===7?'Диагностика SIM':'Профили и модем',1560,47,403,28,C.soft,'right');
         return;
     }
     if(m.page===5){
@@ -134,7 +134,7 @@ function sources(g,m){
 function draw(g,m){
     g.clear(C.base);
     header(g,m);
-    [summary,compare,sources,details,journal,exportQR,esim][m.page](g,m);
+    [summary,compare,sources,details,journal,exportQR,esim,atmProfiles][m.page](g,m);
 }
 module.exports={draw,bars};
 
@@ -222,7 +222,7 @@ function exportQR(g,m){
 
 function esim(g,m){
     const e=m.v.esim,s=e.selector,p=e.proxy,profiles=s.profiles||[];
-    const states={waiting:'Нет ответа',offline:'Сервис недоступен',unavailable:'Нет интерфейса',
+    const states={readError:'Ошибка чтения',noValue:'Нет значений',waiting:'Нет ответа',offline:'Сервис недоступен',unavailable:'Нет интерфейса',
         stale:'Данные устарели',unknown:'Неизвестный формат',empty:'Список пуст',ok:'Есть данные',partial:'Часть данных'};
     const status=['Включён','Выключен','Нет профиля','Настройка','Ошибка связи','Подтверждение','В другом авто'];
     const locks=['Нет','Пользователь','PIN','PUK','Постоянная'];
@@ -265,5 +265,50 @@ function esim(g,m){
         s.state==='partial'?'Часть статусов неизвестна    /    Подтверждено включённых    '+s.enabled.length:
         profiles.length?'Включено профилей cSIM    '+s.enabled.length:
         'SimProfileSelector    /    '+states[s.state];
-    footer(g,m,title,'Список cSIM может не включать служебную SIM BMW. Статус EsimProxy показан отдельно.',C.cyan);
+    footer(g,m,title,'Список cSIM может не включать служебную SIM BMW. «Экран» откроет проверку D26E.',C.cyan);
+}
+
+function atmProfiles(g,m){
+    const r=m.d26e||{state:'idle'},slots=r.slots||[],v=m.v;
+    const names=['Доступен','Персонализирован','Отключён','Скрыт','Активирован'];
+    const errors={idle:'Запрос не выполнялся',connecting:'Подключение к TASU',reading:'Ожидание ATM2',
+        noInterface:'Нет интерфейса TASU',offline:'Сервис TASU недоступен',occupied:'Диагностика занята',
+        timeout:'Время ожидания истекло',transport:'Ошибка передачи TASU',format:'Формат не распознан',
+        busy:'SIM занята',unavailable:'Список недоступен',noRecords:'Нет заполненных записей',
+        cancelled:'Запрос отменён',rejected:'Отказ ATM2  /  NRC 0x'+('0'+(r.nrc||0).toString(16).toUpperCase()).slice(-2)};
+    g.roundRect(30,80,867,300,18,C.panel);
+    text(g,'Профили ATM2',55,124,475,29,C.cyan);
+    text(g,r.at?J.stamp(r.at):'D26E',872,124,354,25,C.muted,'right');
+    g.fillRect(55,143,817,2,C.line);
+    if(!slots.length){
+        text(g,errors[r.state]||'Нет данных',55,227,810,40,C.white);
+        text(g,r.state==='idle'?'На стоянке нажмите «Снимок» для чтения.':'Число установленных профилей неизвестно.',55,295,812,27,C.soft);
+    }else{
+        text(g,'Запись',55,183,170,24,C.muted);
+        text(g,'Статус',240,183,365,24,C.muted);
+        text(g,'Код',692,183,95,24,C.muted,'right');
+        text(g,'MCC',872,183,145,24,C.muted,'right');
+        slots.forEach((s,i)=>{
+            const y=233+i*54;
+            if(i%2===0)g.fillRect(40,y-35,847,50,C.stripe);
+            text(g,'№ '+s.slot,55,y,150,29,C.white);
+            text(g,names[s.status]||'Неизвестен',240,y,385,29,s.status===4?C.good:C.white);
+            text(g,s.status===null?'—':'0'+s.status,692,y,95,27,C.cyan,'right');
+            text(g,s.mcc||'—',872,y,150,27,C.white,'right');
+        });
+    }
+    const events=J.events(m.rows.filter(x=>x.line===v.line));
+    outline(g,917,653,'Связь и журнал','Лин. '+v.line);
+    const list=[['Домашняя сеть',v.home||'—'],['Наблюдаемая сеть',v.code||'—'],
+        ['Смены домашней сети',events.filter(e=>e.key==='home').length],
+        ['Ошибки SIM',events.filter(e=>e.key==='sim'&&e.to===6).length],
+        ['Сбои обновления OTA',events.filter(e=>e.key==='update'&&e.to===3).length]];
+    list.forEach((a,i)=>{
+        text(g,a[0],942,184+i*44,436,26,C.soft);
+        text(g,a[1],1545,184+i*44,162,28,i>=2&&a[1]?C.warn:C.white,'right');
+    });
+    const working=r.state==='connecting'||r.state==='reading';
+    footer(g,m,working?'Дождитесь ответа перед экспортом QR':slots.length?'Получены записи из кэша ATM2    /    «QR» откроет отчёт':
+        '«Снимок» читает D26E один раз. Снимок для сравнения останется прежним',
+        'Счётчики относятся к журналу выбранной линии. Ошибка чтения D26E не означает отсутствие SIM.',C.cyan);
 }

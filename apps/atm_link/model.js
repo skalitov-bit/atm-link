@@ -126,6 +126,12 @@ class Model {
             out.at=Math.max(out.at,times[s.key]);out.fields+=counts[s.key];
         });
         out.esim=E.collect(this.list,this.bins,health||{},now,ttl);
+        const modem=out.esim.modems[line];
+        const nad=modem&&modem.nadInfo;
+        if(nad&&nad.smcc&&nad.smnc&&nad.smcc!=='000'){
+            out.home=nad.smcc+nad.smnc;
+            out.at=Math.max(out.at,modem.at);
+        }
         out.operator=out.operator||out.alpha||'';
         return out;
     }

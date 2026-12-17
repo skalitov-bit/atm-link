@@ -37,11 +37,12 @@ async function run(){
     const s=new Share({port:0,poll:30,network:()=>api.selected(up?{wlan_bridge:[card]}:{}),
         lease:(ip,watch)=>api.start(ip,watch,()=>net.connect(control.address().port,card.address))});
     const now=Date.now();
-    const rows=Array.from({length:120},(_,i)=>({line:1,at:now-120000+i*1000,ps:i%5,cs:10,code:'25002',data:i%3}));
+    const rows=Array.from({length:120},(_,i)=>({line:1,at:now-120000+i*1000,ps:i%5,cs:10,code:'25002',data:i%3,home:i%2?'310170':'26201',sim:i%2?0:6,profile:i%2?2:3,lsc:i%2,r360:i%2,startable:i%2,date:i%2?'12.01.2026':'13.01.2026',update:i%2?1:3}));
     const model=new (require('../apps/atm_link/model').Model)();
     const sel=model.list.find(s=>s.name==='SimProfileSelector');
     model.put(sel,'profiles',Array.from({length:255},(_,i)=>({profileStatus:i%2,lockStatus:false,iccid:'PRIVATE'})),now);
-    const full=J.report(Object.assign(model.view(now,1),rows[119]),rows[0],rows,now);
+    const full=J.report(Object.assign(model.view(now,1),rows[119]),rows[0],rows,now,{state:'ok',slots:[{slot:1,status:4,mcc:'310'}]});
+    assert(full.events.length>900);
     assert.strictEqual(full.esim.selector.count,255);
     assert(!JSON.stringify(full).includes('PRIVATE'));
     try{

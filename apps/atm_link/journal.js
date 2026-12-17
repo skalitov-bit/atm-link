@@ -2,15 +2,15 @@
 const fs=require('fs');
 const M=require('./model');
 const limit=120;
-const keys=M.cols.filter(k=>k!=='operator');
+const keys=M.cols.filter(k=>k!=='operator').concat(['home']);
 const maxima={sim:6,cs:10,ps:10,rat:8,rssi:31,data:3,profile:3,update:4,lsc:2,send:1,
     startable:1,testOTA:1,fStatus:65535,dealer:1,r360:1,finder:1};
 function clean(v){
     const row={line:v.line===2?2:1};
     keys.forEach(k=>{
         const n=v[k];
-        if(k==='code'||k==='date'){
-            if(typeof n==='string'&&(k==='code'?/^\d{5,6}$/:/^\d\d\.\d\d\.20\d\d$/).test(n))row[k]=n;
+        if(k==='home'||k==='code'||k==='date'){
+            if(typeof n==='string'&&(k!=='date'?/^\d{5,6}$/:/^\d\d\.\d\d\.20\d\d$/).test(n))row[k]=n;
         }else if(Number.isInteger(n)&&n>=0&&n<=maxima[k])row[k]=n;
     });
     return row;
@@ -38,7 +38,7 @@ class Journal{
     }
     reset(){this.last={};}
     observe(v,now){
-        if(!v.counts['Telephone'+v.line] && !v.fields)return;
+        if(!v.home&&!v.counts['Telephone'+v.line]&&!v.fields)return;
         const row=stamped(v,now);
         if(!row.at||Object.keys(row).length<=2)return;
         const prev=this.last[row.line];
@@ -67,11 +67,28 @@ class Journal{
         this.rows=[];this.changed=false;this.failed=false;
     }
 }
-function report(v,saved,history,now){
-    return {app:'ATM Link',version:'1.2.0',utc:new Date(now).toISOString(),
-        current:stamped(v,v.at),esim:v.esim||null,saved:saved?stamped(saved,saved.at):null,
-        available:Object.keys(v.counts).reduce((a,k)=>{if(/^(Telephone[12]|RemoteServices1|Provisioning1|DataCommunication1)$/.test(k)&&Number.isInteger(v.counts[k]))a[k]=v.counts[k];return a;},{}),
-        history:history.slice(-limit).map(r=>stamped(r,r.at)),
-        units:'at = Unix ms. cs/ps = SOME/IP registration states, not network reject causes. code = PLMN. data = MGU connection. Missing fields are unknown. esim.selector is cSIM only, not a D26E inventory. Profile status 0=enabled, 1=disabled. Indices are local to this list. Proxy and modem are separate sources.'};
+function events(rows){
+    const prev={},result=[];
+    for(const row of rows){
+        const p=prev[row.line]||(prev[row.line]={});
+        for(const k of ['home','sim','profile','date','update','startable','lsc','r360']){
+            if(row[k]===undefined)continue;
+            if(row[k]!==p[k]&&(p[k]!==undefined||(k==='sim'&&row[k]===6)||(k==='update'&&row[k]===3))){
+                const e={line:row.line,at:row.at,key:k,to:row[k]};
+                if(p[k]!==undefined)e.from=p[k];
+                result.push(e);
+            }
+            p[k]=row[k];
+        }
+    }
+    return result;
 }
-module.exports={Journal,report,stamp,clean};
+function report(v,saved,history,now,d26e){
+    const rows=history.slice(-limit).map(r=>stamped(r,r.at));
+    return {app:'ATM Link',version:'1.3.0',utc:new Date(now).toISOString(),
+        current:stamped(v,v.at),d26e:d26e||{state:'idle'},events:events(rows),esim:v.esim||null,saved:saved?stamped(saved,saved.at):null,
+        available:Object.keys(v.counts).reduce((a,k)=>{if(/^(Telephone[12]|RemoteServices1|Provisioning1|DataCommunication1)$/.test(k)&&Number.isInteger(v.counts[k]))a[k]=v.counts[k];return a;},{}),
+        history:rows,
+        units:'at = Unix ms. cs/ps = SOME/IP registration states, not network reject causes. code = observed PLMN. home = SMCC + SMNC. events compare known readings by line. IMS and network reject cause not supplied. D26E is one cached ATM read (04=active). data = MGU connection. Missing fields are unknown. esim.selector is cSIM only, not a D26E inventory. Profile status 0=enabled, 1=disabled. Indices are local to this list. Proxy and modem are separate sources.'};
+}
+module.exports={Journal,report,stamp,clean,events};
