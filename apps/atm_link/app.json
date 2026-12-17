@@ -1,10 +1,10 @@
 {
   "id": "atm_link",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "title": "ATM Link",
   "loggingId": "ATML",
   "vendor": "custom",
-  "description": "Диагностика связи ATM2. Регистрация, сеть, данные, профиль и Last State Call. Сравнение со снимком. Только чтение.",
+  "description": "Журнал регистрации в сети, диагностика OTA и RemoteServices, сравнение снимков и экспорт по QR.",
   "mguHmi": [
     "ID7"
   ],
@@ -27,13 +27,19 @@
     "de.bmw.infotainment.remoteservices.RemoteServices": {
       "lscProvisioningState": "rs",
       "lscSwitch": "rs",
-      "_optional": "RemoteServices readouts"
+      "_optional": "RemoteServices readouts",
+      "lscOtdFStatus": "rs",
+      "dealerMode": "rs",
+      "remote360ProvisioningState": "rs",
+      "vehicleFinderSwitch": "rs"
     },
     "de.bmw.infotainment.telematic.provisioning.Provisioning": {
       "provisioningDataState": "rs",
       "provisioningUpdateState": "rs",
       "lastTimestamp": "rs",
-      "_optional": "Provisioning readouts"
+      "_optional": "Provisioning readouts",
+      "updateStartable": "rs",
+      "isTestOTA": "rs"
     }
   },
   "screens": [
@@ -46,6 +52,10 @@
         [
           "PAGE",
           "Экран"
+        ],
+        [
+          "QR",
+          "QR"
         ],
         [
           "LINE",

@@ -79,7 +79,9 @@ async function live(){
     await click('SAVE');const first=ctrl.readSaved(savePath);
     eq(first.line,2);eq(first.data,0);eq(first.operator,'Demo');eq(first.send,1);eq(first.profile,3);
     await click('PAGE');await click('PAGE');await click('PAGE');
-    await click('LINE');await click('LINE');
+    const history=path.join(area,'atm-link-history.json');
+    await click('PAGE');await click('QR');check(fs.existsSync(history));
+    await click('PAGE');await click('LINE');await click('LINE');
     cb.registerState({packetSwitchedNetworkRegisterState:1});
     await click('SAVE');eq(ctrl.readSaved(savePath).ps,3);
     await click('SAVE');eq(ctrl.readSaved(savePath).ps,1);
@@ -90,6 +92,7 @@ async function live(){
     await hu.ui.close('MAIN');
     eq(alerts,[]);check(frame>=11);
     console.log('ID7 kit emulator OK, software frames:',frame,'checks:',n);
-    fs.rmdirSync(area);
+    check(JSON.parse(fs.readFileSync(history,'utf8')).some(r=>r.ps===3));
+    fs.unlinkSync(history);fs.rmdirSync(area);
 }
 unit();live().then(()=>process.exit(0)).catch(e=>{console.error(e.stack);process.exit(1);});

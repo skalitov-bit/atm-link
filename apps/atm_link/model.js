@@ -68,6 +68,18 @@ function parse(field,raw) {
         return {date:y>=2000 && y<=2100 && m>=1 && m<=12 && d>=1 && date.getUTCDate()===d ?
             pad(d)+'.'+pad(m)+'.'+y:''};
     }
+    case 'isTestOTA':case 'updateStartable':case 'dealerMode': {
+        const val=scalar(v);
+        const flag=val===true||val===1||val==='true'||val==='1'?1:
+            val===false||val===0||val==='false'||val==='0'?0:null;
+        return {[{isTestOTA:'testOTA',updateStartable:'startable',dealerMode:'dealer'}[field]]:flag};
+    }
+    case 'lscOtdFStatus': {
+        const val=number(v);
+        return {fStatus:ok(val)&&val<=65535?val:null};
+    }
+    case 'remote360ProvisioningState':return {r360:decode('Remote360ProvisioningStateEnum',v)};
+    case 'vehicleFinderSwitch':return {finder:decode('VehicleFinderSwitchEnum',v)};
     case 'lscProvisioningState':return {lsc:decode('LscProvisioningState',v)};
     case 'lscSwitch':return {send:decode('LscSwitch',v)};
     default:return {};
@@ -124,6 +136,7 @@ const names={
     profile:['Неизвестно','Недоступен','DAS','OTA'],
     update:['Неизвестно','Ожидание','Обновляется','Сбой','Успешно'],
     lsc:['Не разрешено','Клиент','OTD'],
+    dealer:['Выкл.','Вкл.'],finder:['Выкл.','Вкл.'],startable:['Нет','Да'],testOTA:['Нет','Да'],r360:['Нет','Да'],
     send:['Выкл.','Вкл.']
 };
 function label(o,k) {
@@ -141,11 +154,12 @@ function verdict(x){
     if (x.data===1||x.data===3)return ['warn','Соединение меняется','Дождитесь следующего обновления состояния канала.'];
     if (x.data===0)return ['warn','Канал данных отключён','Канал может простаивать. Повторите проверку после запроса погоды в iDrive.'];
     if (x.profile===1) return ['warn','Профиль недоступен','Проверьте статус Provisioning и его последнее обновление.'];
-    if (x.send===0||x.lsc===0)return ['warn','Отправка состояния выключена','Проверьте согласие на передачу данных и доступность услуг в My BMW.'];
+    if (x.lsc===0)return ['warn','Нет допуска Last State Call','Переключатель отправки и допуск услуги проверяются отдельно.'];
+    if (x.send===0)return ['warn','Отправка состояния выключена','Проверьте согласие на передачу данных и доступность услуг в My BMW.'];
     if (x.data===2 && (x.ps===1||x.ps===4))return ['good','Канал данных подключён','Доступность серверов BMW и доставка состояния автомобиля не проверялись.'];
     return ['neutral','Неполные данные','На экране источников видно, какие поля передал MGU. Попробуйте другую линию.'];
 }
-const cols=['sim','cs','ps','rat','rssi','operator','code','data','profile','update','date','lsc','send'];
+const cols=['sim','cs','ps','rat','rssi','operator','code','data','profile','update','date','lsc','send','startable','testOTA','fStatus','dealer','r360','finder'];
 function snapshot(x,now){
     const o={v:1,line:x.line,at:now};
     cols.forEach(k=>{if(ok(x[k])&&x[k]!=='')o[k]=x[k];});

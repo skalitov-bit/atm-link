@@ -78,12 +78,13 @@ async function watch(iface, instance, handlers, log, opts) {
         res.shutdown = () => Promise.resolve().then(() => p.shutdown && p.shutdown()).catch(() => {});
         const fields = Object.keys(handlers || {});
         let epoch = 0;
+        const seq = Object.create(null);
         const fetchAll = () => fields.forEach((f) => {
             if (opts && opts.active && !opts.active()) return;
-            const id = epoch;
+            const id = epoch, ticket = seq[f] = (seq[f] || 0) + 1;
             if (cfg.fields && cfg.fields[f] && cfg.fields[f].getter) {
                 try { Promise.resolve(p.getValue(f, 3000)).then((v) => {
-                    if (id === epoch && (!opts || !opts.active || opts.active())) handlers[f](v);
+                    if (id === epoch && seq[f] === ticket && (!opts || !opts.active || opts.active())) handlers[f](v);
                 }).catch(() => {}); } catch (e) {}
             }
         });
@@ -92,7 +93,7 @@ async function watch(iface, instance, handlers, log, opts) {
         });
         for (const f of fields) {
             try {
-                await nativeTick(() => p.subscribe({ name: f, onReceive: (v) => { try { handlers[f](v); } catch (e) { if (log) log.warn(iface + '.' + f + ': ' + e); } } }));
+                await nativeTick(() => p.subscribe({ name: f, onReceive: (v) => { try { seq[f] = (seq[f] || 0) + 1; handlers[f](v); } catch (e) { if (log) log.warn(iface + '.' + f + ': ' + e); } } }));
             } catch (e) {
                 if (log) log.warn('subscribe ' + iface + '.' + f + ': ' + e);
             }

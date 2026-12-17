@@ -1,5 +1,6 @@
 'use strict';
 const M=require('./model');
+const J=require('./journal');
 const C={base:'#070f1c',panel:'#101f32',stripe:'#13263d',line:'#273b53',white:'#f6faff',soft:'#b6c8de',
     muted:'#8ca6c2',cyan:'#52d9ff',good:'#54dfb4',warn:'#ffbe68',bad:'#ff847f',neutral:'#b4cbe0'};
 function text(g,s,x,y,w,z,col,align){
@@ -36,8 +37,12 @@ function header(g,m){
     bars(g,30,51,32,5,C.cyan,C.line);
     text(g,'ATM LINK',87,50,189,34,C.white);
     g.fillRect(277,19,2,36,C.line);
-    text(g,['Сводка','Сравнение','Источники'][m.page],307,50,305,34,C.white);
-    for(let i=0;i<3;i++)g.roundRect(626+43*i,32,33,7,3,i===m.page?C.cyan:C.line);
+    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR'][m.page],307,50,305,34,C.white);
+    for(let i=0;i<6;i++)g.roundRect(614+30*i,32,22,7,3,i===m.page?C.cyan:C.line);
+    if(m.page===5){
+        text(g,'Отчёт от  '+J.stamp(Date.parse(m.transfer.report.utc)),1560,47,650,28,C.soft,'right');
+        return;
+    }
     text(g,(m.chosen?'Линия ':'Авто / линия ')+v.line,1120,47,319,28,C.cyan,'right');
     text(g,v.at?'Данные  '+M.pad(d.getHours())+':'+M.pad(d.getMinutes())+':'+M.pad(d.getSeconds()):'Ожидание данных',1560,47,403,28,C.soft,'right');
 }
@@ -107,8 +112,8 @@ function compare(g,m){
 function sources(g,m){
     const v=m.v;
     const items=[['Telephone1','Линия 1','Карта, регистрация, оператор, сигнал',4],['Telephone2','Линия 2','Карта, регистрация, оператор, сигнал',4],
-      ['DataCommunication1','Канал данных','Состояние соединения',1],['Provisioning1','Профиль','Источник, обновление, дата',3],
-      ['RemoteServices1','Last State Call','Допуск и переключатель отправки',2]];
+      ['DataCommunication1','Канал данных','Состояние соединения',1],['Provisioning1','Профиль','Источник, дата, обновление, старт, тест',5],
+      ['RemoteServices1','RemoteServices','LSC, F-статус, дилер, 360, поиск',6]];
     items.forEach((a,i)=>{
         const x=30,y=82+i*61,c=v.counts[a[0]],s=m.health[a[0]];
         g.roundRect(x,y,1540,55,9,i%2?C.panel:C.stripe);
@@ -123,6 +128,75 @@ function sources(g,m){
 function draw(g,m){
     g.clear(C.base);
     header(g,m);
-    [summary,compare,sources][m.page](g,m);
+    [summary,compare,sources,details,journal,exportQR][m.page](g,m);
 }
 module.exports={draw,bars};
+
+// A dash means no fresh sample. Zero is a valid status, including for SIM and LSC.
+function details(g,m){
+    const v=m.v;
+    const groups=[
+      ['Сеть',['SIM','sim'],['Голос  /  CS','cs'],['Данные  /  PS','ps'],['Радиосеть','rat'],['Канал MGU','data']],
+      ['Provisioning',['Профиль','profile'],['Дата','date'],['Обновление','update'],['Можно начать','startable'],['Тестовая OTA','testOTA']],
+      ['RemoteServices',['Допуск LSC','lsc'],['Отправка','send'],['Дилер','dealer'],['Remote 360','r360'],['Поиск авто','finder']]
+    ];
+    groups.forEach((list,i)=>{
+        const x=30+i*518;
+        outline(g,x,504,list[0],'Код');
+        list.slice(1).forEach((a,j)=>{
+            const k=a[1],y=184+j*44;
+            text(g,a[0],x+24,y,204,26,C.soft);
+            text(g,M.label(v,k),x+403,y,178,26,lineColor(k,v[k]),'right');
+            text(g,k==='date'||!M.ok(v[k])?'—':v[k],x+475,y,60,27,C.cyan,'right');
+        });
+    });
+    footer(g,m,'LSC  /  OTD F-статус   '+M.label(v,'fStatus')+(v.lsc===0&&v.send===1?'     /     Отправка включена, допуска нет':''),
+       v.ps===3?'PS = 3 означает отказ регистрации. Причину отказа модем через это поле не передаёт.':'Коды SOME/IP. Готовность к обновлению и положение переключателей не подтверждают связь с BMW.',C.cyan);
+}
+function journal(g,m){
+    const rows=m.rows.slice(-6).reverse();
+    const columns=[['Время',56,237],['Линия',308,108],['Сеть',443,145],['Радио',616,139],['Сигнал',782,146],['Голос',950,186],['Данные',1155,188],['Канал',1366,177]];
+    g.roundRect(30,80,1540,306,16,C.panel);
+    columns.forEach(a=>text(g,a[0],a[1],118,a[2],25,C.cyan));
+    if(!rows.length)text(g,'Записи появятся при получении новых данных',64,253,1400,34,C.soft);
+    rows.forEach((r,i)=>{
+        const y=162+i*41;
+        if(i%2===0)g.fillRect(35,y-30,1530,39,C.stripe);
+        const keys=['at','line','code','rat','rssi','cs','ps','data'];
+        columns.forEach((a,j)=>{
+            const k=keys[j];
+            text(g,j===0?J.stamp(r.at):M.label(r,k),a[1],y,a[2],25,lineColor(k,r[k]));
+        });
+    });
+    const denied=m.rows.filter(r=>r.ps===3&&r.code).map(r=>r.code);
+    const nets=Array.from(new Set(denied)).length;
+    footer(g,m,m.failed?'Не удалось записать журнал на MGU':m.rows.length+' / 120 записей     /     Кодов сетей при PS = 3     '+nets,
+        'Новые сверху. Весь журнал доступен через QR по Wi-Fi. Два нажатия «Удалить» очистят только журнал.',m.failed?C.warn:C.cyan);
+}
+function exportQR(g,m){
+    const t=m.transfer,q=t.qr,wifi=t.status==='ready',s=t.status;
+    const n=Math.floor(424/(q.size+8)),side=q.size*n;
+    const x=Math.floor(274-side/2),y=Math.floor(289-side/2);
+    g.roundRect(60,75,428,428,12,'#ffffff');
+    for(let j=0;j<q.size;j++){
+        for(let i=0;i<q.size;){
+            if(!q.get(i,j)){i++;continue;}
+            const start=i;
+            while(i<q.size&&q.get(i,j))i++;
+            g.fillRect(x+start*n,y+j*n,(i-start)*n,n,'#000000');
+        }
+    }
+    const warnings={wifi:'Нет локальной сети Wi-Fi. Короткий QR доступен.',busy:'Порт занят. Закройте передачу в Logger.',helper:'Проверьте установку Logger Log Transfer и Wi-Fi.',expired:'Срок ссылки истёк. На экране короткий QR.'};
+    const c=t.report.current;
+    text(g,wifi?'Полный отчёт по Wi-Fi':'Короткий отчёт без сети',546,133,984,47,C.white);
+    text(g,wifi?(t.mode==='car'?'Подключитесь к Wi-Fi автомобиля.':'Телефон и MGU должны быть в одной сети Wi-Fi.'):'Сканируйте камерой и скопируйте текст JSON.',546,187,980,31,C.soft);
+    text(g,wifi?'Откройте ссылку и нажмите «Скачать отчёт JSON».':'В коде текущие статусы и последние изменения.',546,230,985,29,C.soft);
+    g.roundRect(544,257,1000,90,16,C.panel);
+    text(g,wifi?'Записей в журнале   '+t.report.history.length+'     /     Скачано   '+t.downloads:
+        'Линия '+c.line+'     /     Сеть '+M.label(c,'code')+'     /     Данные   '+M.label(c,'ps'),568,314,950,32,C.cyan);
+    const action=wifi?'Ссылка активна ещё '+Math.ceil(t.left/60)+' мин.    «QR» закроет доступ.':
+        (s==='starting'?'Подключение к Logger Log Transfer…':'«QR» ещё раз — открыть полный отчёт по Wi-Fi на 5 минут');
+    text(g,m.note||warnings[s]||action,546,398,990,31,warnings[s]?C.warn:C.good);
+    text(g,wifi?'Доступ по ссылке. Не закрывайте экран до загрузки.':'Для Wi-Fi нужен Logger Log Transfer. Только в доверенной сети.',546,444,995,25,C.soft);
+    text(g,'В отчёте есть время и коды сетей. «Снимок» обновит QR. «Экран» — выход.',546,485,995,24,C.muted);
+}

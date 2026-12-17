@@ -1,0 +1,68 @@
+'use strict';
+const assert=require('assert'),path=require('path'),fs=require('fs'),http=require('http');
+const {EventEmitter}=require('events');
+const M=require('../apps/atm_link/model');
+const J=require('../apps/atm_link/journal');
+const {Share}=require('../apps/atm_link/share');
+const wait=n=>new Promise(r=>setTimeout(r,n));
+const area=fs.mkdtempSync(path.resolve('test/test-session-'));
+const file=path.join(area,'history.json');
+async function run(){
+ const j=new J.Journal(file),t=Date.now();
+ const v={at:t,line:1,code:'25001',operator:'PRIVATE',vin:'PRIVATE',ps:2,cs:10,fields:1,counts:{Telephone1:1,Telephone2:0,extra:700}};
+ j.observe(v,t);
+ v.rssi=14;j.observe(v,t+500);
+ assert.strictEqual(j.rows.length,1);
+ v.ps=3;j.observe(v,t+600);
+ assert.deepStrictEqual(j.rows.map(r=>r.ps),[2,3]);
+ v.code='25002';j.observe(v,t+800);assert.strictEqual(j.rows.length,3);
+ j.flush(t);assert.strictEqual(new J.Journal(file).rows.length,3);
+ for(let i=0;i<150;i++){v.ps=i%2;j.observe(v,t+900+i*100);}
+ assert.strictEqual(j.rows.length,120);j.flush(t+100,true);
+ assert.deepStrictEqual(new J.Journal(file).rows,j.rows);
+ assert.strictEqual(M.parse('isTestOTA',false).testOTA,0);
+ assert.strictEqual(M.parse('updateStartable',{value:true}).startable,1);
+ assert.strictEqual(M.parse('dealerMode','unknown').dealer,null);
+ assert.strictEqual(M.parse('lscOtdFStatus',65536).fStatus,null);
+ assert.strictEqual(M.parse('lscOtdFStatus',65535).fStatus,65535);
+ assert.strictEqual(M.parse('vehicleFinderSwitch','VEHICLEFINDER_ON').finder,1);
+ assert.strictEqual(M.parse('remote360ProvisioningState',0).r360,0);
+ assert.strictEqual(M.verdict({fields:1,lsc:0,send:1})[1],'Нет допуска Last State Call');
+ const report=J.report(v,v,j.rows,t);
+ assert(!/PRIVATE|operator|extra|vin/.test(JSON.stringify(report)));
+ assert.strictEqual(J.report({counts:{},code:'0000000000000000'},null,[],t).current.code,undefined);
+ assert.strictEqual(JSON.parse(J.compact(report)).now.code,'25002');
+ j.clear();assert(!fs.existsSync(file));assert.strictEqual(report.history.length,120);
+ fs.rmdirSync(area);
+ const wifi=()=>({address:'127.0.0.1',iface:'mock',mode:'car'});
+ const fixture=()=>{const l=new EventEmitter();l.destroy=()=>{l.closed=true;};return l;};
+ const lease=fixture();
+ const s=new Share({network:wifi,lease:async()=>lease,port:0});
+ await s.open(report);
+ for(let n=0;n<40&&!s.url;n++)await wait(10);
+ assert(s.url&&s.status==='ready');
+ const url=s.url;
+ const read=(suffix,method,host)=>new Promise((resolve,reject)=>{
+    const req=http.request(url+suffix,{method:method||'GET',headers:host?{Host:host}:{}},res=>{
+        let body='';res.on('data',d=>body+=d);res.on('end',()=>resolve({code:res.statusCode,body}));
+    });req.on('error',reject);req.end();
+ });
+ assert((await read('')).body.includes('ATM-Link.json'));
+ assert.strictEqual((await read('missing')).code,404);
+ assert.strictEqual((await read('../ATM-Link.json')).code,404);
+ assert.strictEqual((await read('','POST')).code,405);
+ assert.strictEqual((await read('','GET','wrong')).code,404);
+ assert.strictEqual((await read('ATM-Link.json','HEAD')).body,'');
+ assert.deepStrictEqual(JSON.parse((await read('ATM-Link.json')).body),report);
+ assert.strictEqual(s.downloads,1);
+ s.expires=0;assert.strictEqual((await read('')).code,404);
+ s.close();assert(lease.closed&&!s.url&&!s.body);
+ const l=fixture(),delayed=new Share({network:wifi,lease:async()=>{await wait(12);return l;},port:0});
+ const job=delayed.open(report);delayed.close();await job;assert(l.closed&&!delayed.url);
+ const offline=new Share({network:()=>null});
+ await offline.open(report);assert.strictEqual(offline.status,'wifi');
+ const noHelper=new Share({network:wifi,lease:async()=>{throw Error('offline');}});
+ await noHelper.open(report);assert.strictEqual(noHelper.status,'helper');
+ console.log('History, privacy, raw enums, JSON download, access checks, cancellation and offline fallback OK');
+}
+run().catch(e=>{console.error(e);process.exit(1);});

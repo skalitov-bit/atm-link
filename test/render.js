@@ -12,8 +12,8 @@ function scenario(home){
     currentNetworkOperator:{currentNetworkOperatorStructure:{accessTechnology:'E_UTRAN'}},
     signalQuality:{signalQualityStructure:{receivedSignalStrength:home?19:24,netName:home?'Network A':'Network B',netCode:home?'26201':'25001'}},lockState:0},
     DataCommunication1:{dataConnectionState:home?2:0},
-    Provisioning1:{provisioningDataState:3,provisioningUpdateState:4,lastTimestamp:{year:2026,month:12,day:1}},
-    RemoteServices1:{lscProvisioningState:1,lscSwitch:1}
+    Provisioning1:{isTestOTA:false,updateStartable:true,provisioningDataState:3,provisioningUpdateState:4,lastTimestamp:{year:2026,month:12,day:1}},
+    RemoteServices1:{vehicleFinderSwitch:1,dealerMode:false,lscOtdFStatus:2,remote360ProvisioningState:1,lscProvisioningState:home?1:0,lscSwitch:1}
  };
  m.list.forEach(s=>s.fields.forEach(f=>{if(raw[s.key])m.put(s,f,raw[s.key][f],now);}));
  return m.view(now,0);
@@ -24,9 +24,43 @@ function png(name,m){
  const cv=new Canvas(1600,520);
  play(r.words(),cv);
  fs.writeFileSync('test/'+name+'.png',cv.png());
+ return cv;
 }
 const full=scenario(true),partial=scenario(false);
 const view={v:partial,page:0,chosen:0,health:{Telephone2:'offline'},saved:snapshot(full,now-87000000)};
 png('overview',view);view.page=1;png('compare',view);view.page=2;png('sources',view);
 view.page=0;view.v=full;png('online',view);
 view.v=new Model().view(now,0);png('empty',view);
+
+const J=require('../apps/atm_link/journal');
+const rows=[
+ {code:'25001',rat:0,ps:3,cs:10,rssi:6,data:0},
+ {code:'25002',rat:2,ps:2,cs:10,rssi:14,data:0},
+ {code:'25002',rat:2,ps:3,cs:10,rssi:14,data:0},
+ {code:'25002',rat:7,ps:2,cs:2,rssi:19,data:1},
+ {code:'25002',rat:7,ps:4,cs:4,rssi:19,data:2},partial
+].map((r,i)=>Object.assign({},r,{line:1,at:now-(5-i)*36000}));
+Object.assign(view,{v:partial,page:3,rows:rows});
+png('details',view);view.page=4;png('history',view);
+const report=J.report(view.v,view.saved,rows,now);
+function checkQR(name,value,online){
+ const qr=require('../kit/runtime/qr').encode(Buffer.from(value),{ecl:'M'});
+ view.page=5;view.transfer={qr,report,status:online?'ready':'offline',mode:'car',left:230,downloads:0};
+ const cv=png(name,view);
+ if(process.env.JSQR){
+    const scan=require(process.env.JSQR);
+    for(const scale of [1,0.70]){
+        const w=Math.round(cv.w*scale),h=Math.round(cv.h*scale);
+        const dst=new Uint8ClampedArray(w*h*4);
+        for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+            const start=(Math.floor(y/scale)*cv.w+Math.floor(x/scale))*4;
+            dst.set(cv.d.subarray(start,start+4),(y*w+x)*4);
+        }
+        const res=scan(dst,w,h);
+        require('assert').strictEqual(res&&res.data,value);
+    }
+    console.log('jsQR decoded 100% and 70%',name,value.length,'bytes');
+ }
+}
+checkQR('qr',J.compact(report),false);
+checkQR('wifi','http://192.0.2.1:8768/00000000000000000000000000000000/',true);

@@ -27,7 +27,11 @@ module.exports = {
       "iface": "de.bmw.infotainment.remoteservices.RemoteServices",
       "fields": [
         "lscProvisioningState",
-        "lscSwitch"
+        "lscSwitch",
+        "lscOtdFStatus",
+        "dealerMode",
+        "remote360ProvisioningState",
+        "vehicleFinderSwitch"
       ],
       "instances": [
         "1"
@@ -38,7 +42,9 @@ module.exports = {
       "fields": [
         "provisioningDataState",
         "provisioningUpdateState",
-        "lastTimestamp"
+        "lastTimestamp",
+        "updateStartable",
+        "isTestOTA"
       ],
       "instances": [
         "1"
@@ -100,6 +106,14 @@ module.exports = {
       "UPDATE_ACTIVE": 2,
       "UPDATE_FAILED": 3,
       "UPDATE_SUCCESS": 4
+    },
+    "Remote360ProvisioningStateEnum": {
+      "REMOTE360_AVAILABLE": 1,
+      "REMOTE360_NOT_AVAILABLE": 0
+    },
+    "VehicleFinderSwitchEnum": {
+      "VEHICLEFINDER_OFF": 0,
+      "VEHICLEFINDER_ON": 1
     }
   },
   "types": {
@@ -112,6 +126,12 @@ module.exports = {
     "RemoteServices.lscSwitch": "LscSwitch",
     "Provisioning.provisioningDataState": "ProvisioningDataState",
     "Provisioning.provisioningUpdateState": "ProvisioningUpdateState",
-    "Provisioning.lastTimestamp": "LastProvTime"
+    "Provisioning.lastTimestamp": "LastProvTime",
+    "Provisioning.updateStartable": "Bool",
+    "Provisioning.isTestOTA": "Bool",
+    "RemoteServices.lscOtdFStatus": "UInt16",
+    "RemoteServices.dealerMode": "Bool",
+    "RemoteServices.remote360ProvisioningState": "Remote360ProvisioningStateEnum",
+    "RemoteServices.vehicleFinderSwitch": "VehicleFinderSwitchEnum"
   }
 };

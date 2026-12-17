@@ -36,6 +36,14 @@ async function run(){
     assert.strictEqual(model.view(10,1).ps,3);
     events.registerState({registerStateStructure:{packetSwitchedNetworkRegisterState:4}});
     assert.strictEqual(model.view(10,1).ps,4);
+    const original=mock.getValue;
+    let pending;
+    mock.getValue=f=>f==='registerState'?new Promise(resolve=>{pending=resolve;}):Promise.reject(Error('skip'));
+    sub.refresh();await tick();
+    events.registerState({packetSwitchedNetworkRegisterState:1});
+    pending({packetSwitchedNetworkRegisterState:3});await tick();
+    assert.strictEqual(model.view(10,1).ps,1);
+    mock.getValue=original;
     active=false;sub.invalidate();sub.refresh();await tick();assert.strictEqual(calls,4);
     active=true;online=false;connection(false);sub.refresh();await tick();
     assert.strictEqual(model.view(10,1).fields,0);assert.strictEqual(calls,4);

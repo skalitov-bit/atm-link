@@ -5,8 +5,8 @@
       "id": "atm_link",
       "kind": "app",
       "title": "ATM Link",
-      "version": "1.0.0",
-      "description": "Read-only connectivity diagnostics for iDrive 7. Check registration, data, provisioning and Last State Call, then compare with a saved snapshot. Vehicle testing pending.",
+      "version": "1.1.0",
+      "description": "Read-only network history, raw registration states, OTA and RemoteServices. Offline QR and optional JSON download with Logger Log Transfer.",
       "mguHmi": [
         "ID7"
       ],
@@ -14,17 +14,17 @@
       "icon": "atm_link.png",
       "iconSha256": "c35a3df0c62fa119dad0e0e3eb9a488e965f437854f905db001e5ddd00c4c5bd",
       "artifact": {
-        "name": "atm_link@1.0.0.tgz",
-        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.0.0/atm_link%401.0.0.tgz",
-        "size": 1024112,
-        "sha256": "43742bd722d2f356261909e56cf95e3f18409f275b068f3ae2943bd88ac9b671"
+        "name": "atm_link@1.1.0.tgz",
+        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.1.0/atm_link%401.1.0.tgz",
+        "size": 1032872,
+        "sha256": "20715927b5fe746899996e6ff8aea5c77e8f669630600fd057086722398acfc2"
       },
       "author": "skalitov-bit",
-      "highest": "1.0.0",
+      "highest": "1.1.0",
       "texts": {
         "ru": {
           "title": "ATM Link",
-          "description": "Диагностика связи на iDrive 7. Регистрация в сети, канал данных, Provisioning и Last State Call. Сравнение со снимком. Только чтение. Тестовая версия."
+          "description": "Журнал регистрации в сети, диагностика OTA и RemoteServices, сравнение снимков и экспорт по QR."
         }
       }
     }
