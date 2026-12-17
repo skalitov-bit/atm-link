@@ -1,0 +1,117 @@
+'use strict';
+module.exports = {
+  "services": {
+    "Telephone": {
+      "iface": "de.bmw.infotainment.Telephone",
+      "fields": [
+        "registerState",
+        "signalQuality",
+        "currentNetworkOperator",
+        "lockState"
+      ],
+      "instances": [
+        "1",
+        "2"
+      ]
+    },
+    "DataCommunication": {
+      "iface": "de.bmw.infotainment.DataCommunication",
+      "fields": [
+        "dataConnectionState"
+      ],
+      "instances": [
+        "1"
+      ]
+    },
+    "RemoteServices": {
+      "iface": "de.bmw.infotainment.remoteservices.RemoteServices",
+      "fields": [
+        "lscProvisioningState",
+        "lscSwitch"
+      ],
+      "instances": [
+        "1"
+      ]
+    },
+    "Provisioning": {
+      "iface": "de.bmw.infotainment.telematic.provisioning.Provisioning",
+      "fields": [
+        "provisioningDataState",
+        "provisioningUpdateState",
+        "lastTimestamp"
+      ],
+      "instances": [
+        "1"
+      ]
+    }
+  },
+  "enums": {
+    "RegisterStateEnum": {
+      "EMERGENCY_CALL_READY": 10,
+      "NOT_REGISTERED_AND_NOT_SEARCHING": 0,
+      "NOT_REGISTERED_AND_SEARCHING": 2,
+      "REGISTERED": 1,
+      "REGISTERED_AND_ROAMING": 4,
+      "REGISTERED_AND_ROAMING_OFF_NET": 5,
+      "REGISTRATION_DENIED": 3
+    },
+    "AccessTechnologyEnum": {
+      "E_UTRAN": 7,
+      "FIVE_G": 8,
+      "GSM": 0,
+      "GSM_COMPACT": 1,
+      "GSM_WITH_EGPRS": 3,
+      "UTRAN": 2,
+      "UTRAN_WITH_HSDPA": 4,
+      "UTRAN_WITH_HSDPA_AND_HSUPA": 6,
+      "UTRAN_WITH_HSUPA": 5
+    },
+    "LockStateEnum": {
+      "ERROR": 6,
+      "READY": 0,
+      "SIM_NOT_AVAILABLE": 5,
+      "SIM_PIN_LOCK": 1,
+      "SIM_PUK_LOCK": 2
+    },
+    "DataConnectionStateEnum": {
+      "CONNECTED": 2,
+      "CONNECTING": 1,
+      "DISCONNECTED": 0,
+      "DISCONNECTING": 3
+    },
+    "LscProvisioningState": {
+      "LSC_CUSTOMER_ENABLED": 1,
+      "LSC_NOT_ENABLED": 0,
+      "LSC_OTD_ENABLED": 2
+    },
+    "LscSwitch": {
+      "LSC_CA_OFF": 0,
+      "LSC_CA_ON": 1
+    },
+    "ProvisioningDataState": {
+      "DAS": 2,
+      "NOT_AVAILABLE": 1,
+      "OTA": 3,
+      "UNKNOWN": 0
+    },
+    "ProvisioningUpdateState": {
+      "IDLE": 1,
+      "UNKNOWN": 0,
+      "UPDATE_ACTIVE": 2,
+      "UPDATE_FAILED": 3,
+      "UPDATE_SUCCESS": 4
+    }
+  },
+  "types": {
+    "Telephone.registerState": "RegisterStateUnion",
+    "Telephone.signalQuality": "SignalQualityUnion",
+    "Telephone.currentNetworkOperator": "CurrentNetworkOperatorUnion",
+    "Telephone.lockState": "LockStateEnum",
+    "DataCommunication.dataConnectionState": "DataConnectionStateEnum",
+    "RemoteServices.lscProvisioningState": "LscProvisioningState",
+    "RemoteServices.lscSwitch": "LscSwitch",
+    "Provisioning.provisioningDataState": "ProvisioningDataState",
+    "Provisioning.provisioningUpdateState": "ProvisioningUpdateState",
+    "Provisioning.lastTimestamp": "LastProvTime"
+  }
+};

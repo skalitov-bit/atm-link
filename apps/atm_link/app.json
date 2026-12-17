@@ -1,0 +1,66 @@
+{
+  "id": "atm_link",
+  "version": "1.0.0",
+  "title": "ATM Link",
+  "loggingId": "ATML",
+  "vendor": "custom",
+  "description": "Диагностика связи ATM2. Регистрация, сеть, данные, профиль и Last State Call. Сравнение со снимком. Только чтение.",
+  "mguHmi": [
+    "ID7"
+  ],
+  "signals": {
+    "de.bmw.infotainment.Telephone": {
+      "registerState": "rs",
+      "signalQuality": "rs",
+      "currentNetworkOperator": "rs",
+      "lockState": "rs",
+      "_instances": [
+        "1",
+        "2"
+      ],
+      "_optional": "Telephone readouts"
+    },
+    "de.bmw.infotainment.DataCommunication": {
+      "dataConnectionState": "rs",
+      "_optional": "DataCommunication readouts"
+    },
+    "de.bmw.infotainment.remoteservices.RemoteServices": {
+      "lscProvisioningState": "rs",
+      "lscSwitch": "rs",
+      "_optional": "RemoteServices readouts"
+    },
+    "de.bmw.infotainment.telematic.provisioning.Provisioning": {
+      "provisioningDataState": "rs",
+      "provisioningUpdateState": "rs",
+      "lastTimestamp": "rs",
+      "_optional": "Provisioning readouts"
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "canvas",
+      "title": "ATM Link",
+      "graphic": "VIEW",
+      "buttons": [
+        [
+          "PAGE",
+          "Экран"
+        ],
+        [
+          "LINE",
+          "Линия"
+        ],
+        [
+          "SAVE",
+          "Снимок"
+        ],
+        [
+          "REMOVE",
+          "Удалить"
+        ]
+      ]
+    }
+  ],
+  "settings": []
+}

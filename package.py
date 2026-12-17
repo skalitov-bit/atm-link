@@ -1,0 +1,89 @@
+"""Package the compiled ID7 OAP app as an offline MGU Store source."""
+import hashlib, io, json, os, re, shutil, tarfile, zipfile
+import xml.etree.ElementTree as ET
+from pathlib import Path
+root=Path(__file__).resolve().parent
+app=root/'apps/atm_link'
+spec=json.loads((app/'app.json').read_text('utf8'))
+schema=json.loads((app/'schema.js').read_text('utf8').split('module.exports = ',1)[1].strip().rstrip(';'))
+ver=spec['version']
+ident=spec['id']
+folder=root/'release'
+folder.mkdir(exist_ok=True)
+asset=root/'dist'/(ident+'@'+ver+'.tgz')
+icon=(app/'icon.png').read_bytes()
+sha=lambda data:hashlib.sha256(data).hexdigest()
+catalog_path=os.getenv('MGU_SOMEIP_CATALOG')
+if catalog_path:
+    db=json.loads(Path(catalog_path).read_text('utf-8-sig'))
+    for name,s in schema['services'].items():
+        iface=s['iface']
+        assert set(s['instances']) <= db['instanceIDs'][iface].keys()
+        for f in s['fields']:
+            item=db['interfaces'][iface]['fields'][f]
+            assert 'getter' in item and 'notifier' in item
+            assert item['dataRef'].split('.')[-1]==schema['types'][name+'.'+f]
+    for enum,values in schema['enums'].items():
+        assert any(z.get('name')==enum and z.get('items')==values for z in db['datatypes'].values()),enum
+    print('Local ID7 catalog matched all requested fields, instances and enums')
+payload=asset.read_bytes()
+with tarfile.open(fileobj=io.BytesIO(payload),mode='r:gz') as t:
+    assert all(x.name.startswith('package/') or x.name=='package' for x in t)
+    assert all((x.isdir() or x.isfile()) and '..' not in x.name.split('/') for x in t)
+    assert not any('/node_modules/' in x.name or '/test/' in x.name or 'someip-interfaces.json' in x.name for x in t)
+    def member(n):return t.extractfile('package/'+n).read()
+    def data(n):return json.loads(member(n))
+    for f in t:
+        if f.name.endswith('.json'):json.loads(t.extractfile(f).read())
+        if f.name.endswith('.xml'):ET.fromstring(t.extractfile(f).read())
+    meta=data('package.json')
+    assert (meta['name'],meta['version'],meta['mguHmi'])==(ident,ver,['ID7'])
+    assert 'mguAppStartType' not in meta and meta['oapAppSettings']['visibility']=='FOREGROUND'
+    assert data('config/base.json')['rhmiLoadingEnabled']
+    assert member(meta['main'])==(app/'main.js').read_bytes()
+    for f in app.glob('*.js'):
+        if f.name!='main.js':assert member('javascript/'+f.name)==f.read_bytes()
+    assert data('rhmiData/application.json')['application']['name']==ident
+    assert member('rhmiData/variantGroups/Common/images/'+ident+'_icon.png')==icon
+    m=data('manifest.json')['proxies']
+    for group in schema['services'].values():
+        p=m[group['iface']]
+        assert p['attributes']=={f:'rs' for f in group['fields']}
+        assert p['instances']==(group['instances'] if len(group['instances'])>1 else group['instances'][0])
+    ui=member('rhmiData/uiDescriptions/ID7/uiDescription.json')
+    for key in ['VIEW','MAIN','PAGE','LINE','SAVE','REMOVE']:assert b'"'+key.encode()+b'"' in ui
+    assert 'Снимок' in data('rhmiData/variantGroups/Common/texts/ru_RU.json').values()
+    for f in t:
+        if f.name.endswith('.js'):
+            b=t.extractfile(f).read()
+            assert not re.search(rb'(?i)C:\\Users\\|WB[A-Z0-9]{15}\b|-----BEGIN PRIVATE KEY',b)
+            for mod in re.findall(rb"""require\(['"](\./[^'"]+)['"]\)""",b):
+                dep=f.name.rsplit('/',1)[0]+'/'+mod.decode()[2:]
+                if dep.endswith('/kit/mgu') and '/kit/kit/' in dep:continue
+                if dep.endswith('.json'):assert dep in t.getnames(),dep
+                else: assert dep+'.js' in t.getnames(),dep
+desc={'id':ident,'kind':'app','title':spec['title'],'version':ver,
+      'description':spec['description'],'mguHmi':['ID7'],'uninstallable':True,
+      'icon':'atm_link.png','iconSha256':sha(icon),
+      'artifact':{'name':asset.name,'url':asset.name,'size':len(payload),'sha256':sha(payload)}}
+cat=json.dumps({'schema':2,'components':[desc]},ensure_ascii=False,indent=2).encode('utf-8')
+zipname=folder/('ATM-Link-'+ver+'-USB.zip')
+pre='mgu-repo/atm-link/'
+with zipfile.ZipFile(zipname,'w',zipfile.ZIP_DEFLATED) as z:
+    z.writestr(pre+'catalog.json',cat)
+    z.writestr(pre+asset.name,payload)
+    z.writestr(pre+desc['icon'],icon)
+with zipfile.ZipFile(zipname) as z:
+    assert z.testzip() is None
+    d=json.loads(z.read(pre+'catalog.json'))['components'][0]
+    a=d['artifact']; b=z.read(pre+a['url'])
+    assert len(b)==a['size'] and sha(b)==a['sha256']
+    assert sha(z.read(pre+d['icon']))==d['iconSha256']
+srcname=folder/('ATM-Link-'+ver+'-src.zip')
+with zipfile.ZipFile(srcname,'w',zipfile.ZIP_DEFLATED) as z:
+    paths=[root/s for s in ('BUILD.md','README.md','icon.js','package.py','test/check.js','test/signals.js','test/render.js')]
+    for top in [root/'kit',root/'apps']:
+        paths += [p for p in top.rglob('*') if p.is_file() and '__pycache__' not in p.parts]
+    for p in sorted(paths):z.write(p,p.relative_to(root).as_posix())
+with zipfile.ZipFile(srcname) as z:assert z.testzip() is None
+print('USB catalog and TGZ verified:',asset.name,len(payload),sha(payload))
