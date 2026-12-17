@@ -20,9 +20,10 @@ function unit() {
         const p=manifest.proxies[a.iface];
         check(p);
         for(const f of a.fields)eq(p.attributes[f],'rs');
-        eq(p.methods||[],a.name==='Provisioning'?['getValueJSON','setFilterForProvisioningData']:[]);
+        eq(p.methods||[],a.name==='Provisioning'?['getValueJSON','setFilterForProvisioningData','getValue']:[]);
     }
-    eq(Object.keys(spec.signals).length,7);
+    eq(Object.keys(spec.signals).length,8);
+    eq(manifest.proxies['de.bmw.infotainment.systemfunctions.diagnostics.job.SysInfra.DiagSysInfraLogTrace'].methods,['StatusInternalTrace']);
     eq(m.parse('registerState',{registerStateStructure:{circuitSwitchedNetworkRegisterState:{value:0},packetSwitchedNetworkRegisterState:'REGISTRATION_DENIED'}}),{cs:0,ps:3});
     eq(m.parse('registerState',{value:[{packetSwitchedNetworkRegisterState:1}]}).ps,1);
     eq(m.parse('lockState',0).sim,0);

@@ -68,6 +68,20 @@ function loadConfig(iface) {
  * opts.pollMs: also re-read those fields that often while the provider is available - for
  * fields a car may not notify (BMW's x_call only ever reads TPMS, it never subscribes).
  */
+// Only individual leaves, never a document or a filter change. The expression
+// syntax is not specified in the ID7 catalog. Try the bounded formats in order.
+const prefixes=['','/','/bmwprovsigned/bmwprov/set/data/','/bmwprov/set/data/','$.',''];
+const leaves=['subscription_settings/mcc_info/mcc','subscription_settings/number_profile_download_retries',
+    'subscription_settings/timer_profile_download','modem/networkRegistrationTimerNAD','subscription_settings/mcc'];
+function readSubscription(p,index,scalar,active,single){
+    if(!Number.isInteger(index)||index<0||index>=prefixes.length)throw Error('Unknown expression');
+    const paths=leaves.map(s=>prefixes[index]+(index>=4?s.replace(/\//g,'.'):s));
+    const method=scalar?'getValue':'getValueJSON';
+    return nativeTick(()=>{
+        if(!active())return null;
+        return p.callMethod(method,{expression:scalar?paths[0]:single?[paths[0]]:paths},2200);
+    });
+}
 async function watch(iface, instance, handlers, log, opts) {
     const res = { iface, available: false, proxy: null, error: null, shutdown: () => Promise.resolve() };
     if (!someip) { res.error = 'someip native module not available'; return res; }
@@ -75,6 +89,15 @@ async function watch(iface, instance, handlers, log, opts) {
         const cfg = loadConfig(iface);
         const p = await nativeTick(() => someip.buildProxy(cfg, String(instance)).then((px) => px.init().then(() => px)));
         res.proxy = p;
+        if(iface==='de.bmw.infotainment.telematic.provisioning.Provisioning'&&String(instance)==='1'){
+            res.readSubscription=(index,scalar,active,single)=>readSubscription(p,index,scalar,active,single);
+        }
+        if(iface==='de.bmw.infotainment.systemfunctions.diagnostics.job.SysInfra.DiagSysInfraLogTrace'&&String(instance)==='Inst1'){
+            res.traceStatus=(handle,active)=>nativeTick(()=>{
+                if(!active())throw Error('cancelled');
+                return p.callMethod('StatusInternalTrace',{handleIn:handle},2500);
+            });
+        }
         res.shutdown = () => Promise.resolve().then(() => p.shutdown && p.shutdown()).catch(() => {});
         const fields = Object.keys(handlers || {});
         let epoch = 0;

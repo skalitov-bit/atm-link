@@ -37,12 +37,12 @@ function header(g,m){
     bars(g,30,51,32,5,C.cyan,C.line);
     text(g,'ATM LINK',87,50,189,34,C.white);
     g.fillRect(277,19,2,36,C.line);
-    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E','Локализация'][m.page],307,50,305,34,C.white);
-    const pos=m.page===5?8:m.page>5?m.page-1:m.page;
-    for(let i=0;i<9;i++)g.roundRect(614+21*i,32,17,7,3,i===pos?C.cyan:C.line);
+    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E','Локализация','Подписка SIM','Регистрация','Входящие SMS'][m.page],307,50,305,34,C.white);
+    const pos=m.page===5?11:m.page>5?m.page-1:m.page;
+    for(let i=0;i<12;i++)g.roundRect(614+16*i,32,14,7,3,i===pos?C.cyan:C.line);
     if(m.page>=6){
         text(g,'Только чтение',1120,47,319,28,C.cyan,'right');
-        text(g,m.page===8?'ATM2   /   SIM':m.page===7?'Диагностика SIM':'Профили и модем',1560,47,403,28,C.soft,'right');
+        text(g,m.page===11?'ATM2   /   SMS':m.page===10?'Линия '+v.line+'   /   ATM2':m.page===9?'MGU   /   Provisioning':m.page===8?'ATM2   /   SIM':m.page===7?'Диагностика SIM':'Профили и модем',1560,47,403,28,C.soft,'right');
         return;
     }
     if(m.page===5){
@@ -134,7 +134,7 @@ function sources(g,m){
 function draw(g,m){
     g.clear(C.base);
     header(g,m);
-    [summary,compare,sources,details,journal,exportQR,esim,atmProfiles,localization][m.page](g,m);
+    [summary,compare,sources,details,journal,exportQR,esim,atmProfiles,localization,subscription,registration,incoming][m.page](g,m);
 }
 module.exports={draw,bars,faultPages};
 
@@ -315,7 +315,7 @@ function atmProfiles(g,m){
 
 function faultRows(r){
     const L=require('./localization'),rows=[];
-    const reasons={8:'Отказ регистрации',1:'Нет сети',2:'Нет данных',12:'Сброс SIM'};
+    const reasons=require('./registration').reasons;
     const sua={0x1001:'SUA отключён',0x1002:'Ожидание сети',0x1003:'Ожидание MCC',
         0x1004:'Готово к отправке',0x1005:'Ожидание завершения',0x1006:'Активация закрыта',
         0x100a:'Нельзя отправить',0x100b:'Сбой отправки',0x100c:'Ожидание ответа',
@@ -339,7 +339,7 @@ function faultRows(r){
             if(!x.records){rows.push({label:'Запись',error:x});continue;}
             for(const item of x.records){
                 if(item.cdReason!==undefined)add('17F0',item.cdReason,(reasons[item.cdReason]||'Код BMW')+(item.domain?' / '+item.domain:''));
-                else if(item.ps!==undefined)rows.push({label:'17F5',name:'Регистрация PS / CS',value:item.ps+' / '+item.cs});
+                if(item.ps!==undefined)rows.push({label:'17F5',name:'Регистрация PS / CS',value:item.ps+' / '+item.cs});
                 if(item.suaState!==undefined)add('E383',item.suaState,sua[item.suaState]);
                 if(item.fallbackReason!==undefined)add('E382',item.fallbackReason,fallback[item.fallbackReason]);
             }
@@ -402,5 +402,113 @@ function localization(g,m){
         ({ok:'Проверка завершена',partial:'Получена часть ответов',failed:'Нет распознанных ответов',cancelled:'Проверка отменена'}[r.state]||'Проверка')+
         (pages>1?'    /    «Линия» листает записи':'')+'    /    «QR» откроет отчёт';
     footer(g,m,title,idle?'Загрузка и переключение профилей не запускаются. Сохранённый снимок останется прежним.':
-        'NRC относится к диагностике. Точная причина отказа мобильной сети недоступна.',r.state==='ok'?C.good:idle||waiting?C.cyan:C.warn);
+        '«Экран» откроет проверку подписки. NRC относится к диагностическому запросу.',r.state==='ok'?C.good:idle||waiting?C.cyan:C.warn);
+}
+
+function subscription(g,m){
+    const r=m.subscription||{state:'idle'},c=r.context||{},countries=r.mccs||[];
+    const status={idle:'Запрос не выполнялся',reading:'Чтение настроек…',noInterface:'Нет интерфейса',
+        offline:'Сервис недоступен',invalidExpression:'Путь отклонён',notReady:'Данные ещё не готовы',
+        timeout:'Нет ответа',transport:'Ошибка запроса',format:'Формат не распознан',empty:'Получено пустое поле',
+        conflict:'Ответы расходятся',directOnly:'Только поле mcc',cancelled:'Проверка отменена'};
+    const pages=Math.max(1,Math.ceil(countries.length/12)),page=(m.profilePage||0)%pages;
+    const source=['—','Нет данных','DAS','OTA'][c.source]||'—';
+    outline(g,30,747,'Список MCC в настройках MGU',pages>1?(page+1)+'/'+pages:'MCC');
+    outline(g,797,773,'Условия локализации',source);
+    if(countries.length){
+        countries.slice(page*12,page*12+12).forEach((value,i)=>{
+            const x=55+i%6*118,y=158+58*Math.floor(i/6),match=value===c.observedMcc;
+            g.roundRect(x,y,102,48,9,match?C.good:C.line);
+            text(g,value,x+51,y+34,94,29,match?C.base:C.white,'center');
+        });
+    }else{
+        text(g,status[r.state]||'Нет данных',55,222,690,36,C.white);
+    }
+    text(g,'Повторы загрузки',55,306,416,25,C.soft);
+    text(g,r.retries===undefined?'—':r.retries,750,306,201,28,C.white,'right');
+    text(g,'Таймер загрузки',55,352,416,25,C.soft);
+    text(g,r.timer===undefined?'—':r.timer,750,352,201,28,C.white,'right');
+    const voice=c.cs===10?'Только SOS':c.cs===1||c.cs===4?'Полная':c.cs===undefined?'—':'Нет регистрации';
+    const rows=[['MCC сети на линии 1',c.observedMcc||'—'],
+        ['MCC найден в списке',r.listMatch===undefined?'—':r.listMatch?'Да':'Нет'],
+        ['Голосовая регистрация',voice],
+        ['Профиль с этим MCC в D26E',c.cacheMatch===undefined?'—':c.cacheMatch?'Найден':'Не виден'],
+        ['Загрузка A0EF',['Неизвестно','Выполняется','Завершена','Ошибка','Не запущена'][c.download]||'—']];
+    rows.forEach(([label,value],i)=>{
+        text(g,label,822,183+44*i,456,26,C.soft);
+        text(g,value,1545,183+44*i,258,26,value==='Нет'||value==='Только SOS'?C.warn:C.white,'right');
+    });
+    let title='Состав списка неизвестен. Сохраните результат через «QR»';
+    if(r.state==='idle')title='На стоянке нажмите «Снимок» для чтения настроек подписки';
+    else if(r.state==='reading')title='Проверяю доступ к полям подписки. Дождитесь окончания';
+    else if(r.listMatch===false)title='В ответе MGU нет MCC '+c.observedMcc+'. Условие по стране не выполнено для этого списка';
+    else if(r.listMatch===true&&c.cacheMatch)title='MCC есть в списке и в D26E. Возможен пропуск повторной загрузки';
+    else if(r.listMatch===true&&c.cs===10)title='MCC '+c.observedMcc+' есть в списке. Режим SOS допускает запуск, но сам его не вызывает';
+    else if(r.listMatch===true)title='MCC '+c.observedMcc+' есть в списке MGU. Момент запуска по нему неизвестен';
+    else if(r.state==='ok')title='Список получен. Не удалось определить MCC сети на линии 1';
+    const sub=r.state==='idle'?'Для сравнения сначала прочитайте D26E и «Локализацию». Данные учитываются в течение 5 минут.':
+        pages>1?'«Линия» листает страны. Список MGU может отличаться от действующего списка ATM2.':
+        'Список MGU может отличаться от настроек ATM2. Прочерк означает отсутствие данных.';
+    footer(g,m,title,sub,r.listMatch===false?C.warn:C.cyan);
+}
+
+function registration(g,m){
+    const R=require('./registration'),o=R.analyze(m.v,m.localization,m.rows);
+    const b=o.bmw,rows=b.records,p=(m.profilePage||0)%Math.max(1,rows.length),r=rows[p];
+    const reason=r&&r.reason17F0;
+    const wait=b.state==='reading';
+    outline(g,30,747,'Сейчас   /   '+(o.plmn||'сеть неизвестна'),'MGU');
+    outline(g,797,773,'Память ATM2   /   03178A',r?(p+1)+'/'+rows.length:'BMW');
+    function pair(x,i,k,value,color){
+        const y=182+44*i;
+        text(g,k,x,y,311,26,C.soft);
+        text(g,value,x+693,y,368,27,color||C.white,'right');
+    }
+    for(const [i,k] of ['ps','cs'].entries()){
+        pair(55,i,i?'Голос  /  CS':'Данные  /  PS',o[k]===undefined?'—':o[k]+' · '+M.label(o,k),lineColor(k,o[k]));
+    }
+    pair(55,2,'Регистрация IMS','Нет данных MGU',C.muted);
+    pair(55,3,'Код отказа модема','Нет данных MGU',C.muted);
+    pair(55,4,'Кадры с отказом PS',o.psFrames?o.deniedFrames+' из '+o.psFrames:'—');
+    if(r){
+        pair(822,0,'Запись № '+r.record+'  /  17F0',reason||'—',reason==='0x08'?C.bad:C.cyan);
+        pair(822,1,'Событие',reason?R.reasons[Number(reason)]||'Неизвестный код':'—');
+        pair(822,2,'Область отказа',r.domain==='PS'?'PS · Данные':r.domain==='CS'?'CS · Голос':'—');
+        pair(822,3,'17F5  /  Данные',R.stored(r.ps));
+        pair(822,4,'17F5  /  Голос',R.stored(r.cs));
+    }else{
+        const states={idle:'Нет снимка',reading:'Чтение ATM2…',noMatch:'Нет 03178A по фильтру',
+            noSnapshot:'Нет снимка 03178A',noRecords:'Нет записей',format:'Формат неизвестен',
+            rejected:'Запрос отклонён',cancelled:'Чтение отменено',timeout:'Время истекло'};
+        text(g,states[b.state]||'Данные недоступны',822,224,710,34,C.white);
+        text(g,wait?'Оставайтесь на экране':'«Снимок» обновит также «Локализацию»',822,310,710,26,C.soft);
+    }
+    footer(g,m,r?(reason==='0x08'?'BMW зафиксировал отказ регистрации. Причина модема неизвестна':
+        'Событие из памяти ATM2 могло произойти раньше текущего сеанса'):
+        wait?'Дождитесь завершения диагностики':'На стоянке нажмите «Снимок» для чтения памяти ATM2',
+        o.possibleReasons?(rows.length>1?'«Линия» листает записи. ':'')+'B7F314 допускает PS 7, PS 8 или CS 2. Связь с конкретным событием 03178A неизвестна.':
+        (rows.length>1?'«Линия» листает записи. ':'')+'Шкалы MGU и 17F5 различаются. Входящие SMS и журнал DLT через эти интерфейсы недоступны.',
+        reason==='0x08'?C.warn:C.cyan);
+}
+
+function incoming(g,m){
+    const inbox=m.inbox||{},trace=inbox.mguTrace||{state:'idle'};
+    const status={idle:'Ещё не проверено',reading:'Ожидание…',timeout:'Нет ответа',noInterface:'Нет интерфейса',
+        cancelled:'Отменено',transport:'Ошибка связи',invalid:'Нет значения',format:'Неясный ответ',rejected:'Запрос отклонён'};
+    const traceLabel=trace.state==='ok'?['Отключена','Не включена','Не включена','Включена','Есть записи'][trace.code]:status[trace.state];
+    outline(g,30,747,'Источники данных','ID7');
+    function entry(i,label,value,color){
+        text(g,label,55,184+54*i,357,27,C.soft);
+        text(g,value,751,184+54*i,322,27,color||C.white,'right');
+    }
+    entry(0,'События SMS от ATM2','Нет канала',C.warn);
+    entry(1,'Трассировка MGU',traceLabel||'—',trace.state==='ok'?C.cyan:C.muted);
+    entry(2,'Статус SMS через IMS','Нет данных',C.muted);
+    entry(3,'Текст сообщений','Недоступен',C.muted);
+    outline(g,797,773,'Журнал приёма SMS','ATM2');
+    text(g,'Нет данных о приёме',825,218,702,36,C.white);
+    text(g,'MGU не передаёт события SMS через',825,274,690,27,C.soft);
+    text(g,'проверенные интерфейсы.',825,312,690,27,C.soft);
+    footer(g,m,trace.state==='reading'?'Читаю статус трассировки MGU…':'«Снимок» проверит статус трассировки MGU',
+        'Состояние трассировки MGU не подтверждает приём SMS на ATM2. «QR» откроет отчёт.',C.cyan);
 }

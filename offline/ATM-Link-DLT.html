@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>ATM Link · Анализ DLT</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;background:#071321;color:#f1f7ff;max-width:1050px;padding:5vh 4%;font:16px/1.5 system-ui,sans-serif}
+header{font-weight:750;color:#60ddff;letter-spacing:.1em}h1{font-size:clamp(28px,5vw,41px);line-height:1.15;margin:1.2em 0 .45em}
+p,small,summary{color:#b4cadf}p{max-width:78ch}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+article{background:#10233a;border-radius:14px;padding:18px}strong{font-size:22px;display:block;margin-top:8px;line-height:1.25;color:#6ce3ca}
+input,button{font:inherit}button{cursor:pointer;border:none;background:#5ad8ff;color:#081626;font-weight:650;border-radius:9px;padding:12px 19px;margin:6px 6px 6px 0}
+#clear{background:#1b344c;color:white}#status{padding:14px 0;color:#ffcd86}li{padding:9px 0;border-top:1px solid #25394c}ul{padding:0;list-style:none}summary{cursor:pointer}
+</style>
+<header>ATM LINK　/　1.7.0　 ·　 ОФЛАЙН</header>
+<h1>Входящие SMS и регистрация</h1>
+<p>Откройте журнал одного ATM2. Для бинарных записей требуется метка ECU ATM2. В текстовом экспорте источник нужно проверить самостоятельно. Поддерживаются файлы DLT v1 со служебным заголовком и подробными сообщениями, а также текст UTF-8 с парами NTRM / REG и SMS / RECV. До 64 МиБ. Файл остаётся на устройстве.</p>
+<input id="file" hidden type="file" accept=".dlt,.txt,.log,.asc,.csv"><button id="choose">Выбрать журнал</button><button id="save" hidden>Скачать сводку JSON</button><button id="clear" hidden>Очистить</button>
+<div id="status" role="status">Ожидание файла</div>
+<main id="results" hidden>
+<section>
+<article>Последний статус IMS<strong id="ims"></strong><small id="detail"></small></article>
+<article>Последний отказ PS<strong id="ps"></strong><small id="psLabel"></small></article>
+<article>Последний отказ CS<strong id="cs"></strong><small id="csLabel"></small></article>
+</section>
+<p id="sms"></p><p>Одна SMS может оставить обе отметки. Их нельзя складывать. Содержание, отправитель и ссылки в сводку не попадают. По отметке приёма нельзя установить наличие CAPTCHA.</p>
+<h2>Последние события</h2>
+<p>Сначала последние 30 совпадений. В JSON сохраняются до 256 последних событий. Время UTC относится к записи DLT. Для текстового файла указан номер строки.</p>
+<ul id="events"></ul></main>
+<details open><summary>Как понимать результаты</summary><p>Показаны только распознанные строки из журнала, а не текущие показания автомобиля. Отсутствие строк не доказывает отсутствие события. IMS учитывается только для Current. Код определяется по точной фразе обработчика ATM2 018.003.020. Поддерживаются PS 7 и 8, CS 2. События могли произойти в разное время или повторяться.</p></details>
+<script>
+'use strict';
+const imsNames={IMS_NOT_REGISTERED:'Нет регистрации',IMS_REGISTERING:'Идёт регистрация',
+ IMS_REGISTERED:'Зарегистрирован',IMS_LIMITED_REGISTERED:'Ограниченная регистрация'};
+const denials=[
+ ['Data Registration Denied, Reason: GPRS services not allowed.','PS',7,'Услуги GPRS запрещены'],
+ ['Data Registration Denied, Reason: GPRS services and non-GPRS services not allowed.','PS',8,'Запрещены услуги GPRS и другие услуги'],
+ ['Voice Registration Denied, Reason: IMSI unknown in HLR.','CS',2,'Абонент не найден в HLR']];
+const ascii=new TextDecoder('utf-8');
+function parse(bytes){
+ if(!bytes.length||bytes.length>67108864)throw Error('size');
+ const b=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ const binary=bytes.length>=4&&b.getUint32(0)===0x444c5401;
+ const r={app:'ATM Link',version:'1.7.0',source:binary?'DLT-v1':'text',units:0,contexts:0,unsupported:0,foreignRecords:0,
+  ims:null,ps:null,cs:null,smsReceivedRecords:0,payloadRecords:0,textIgnoredRecords:0,eventCount:0,events:[]};
+ function event(data,utc){
+  const row=Object.assign({index:r.units},utc?{utc}:null,data);
+  if(data.kind==='ims')r.ims=row;
+  if(data.kind==='reject')r[data.domain.toLowerCase()]=row;
+  if(data.kind==='smsReceived'){r.smsReceivedRecords++;r.lastSmsRecord=row;if(data.payload==='present')r.payloadRecords++;}
+  if(data.kind==='textIgnored'){r.textIgnoredRecords++;r.lastTextRecord=row;}
+  r.eventCount++;r.events.push(row);
+  if(r.events.length>256)r.events.shift();
+ }
+ function match(ctx,s,utc){
+  s=s.replace(/[\s\0]+/g,' ').trim();
+  if(ctx==='sms'){
+   if(s.startsWith('Received SMS message. Timestamp='))event({kind:'smsReceived'},utc);
+   else if(s==='Received Text SMS message. Ignore this SMS message.')event({kind:'textIgnored'},utc);
+   return;
+  }
+  const m=/^Current IMS states: ?NasVoiceSupport= ?[A-Z_0-9]+ ?; ?ImsRegistrationState= ?(IMS_[A-Z_]+) ?; ?ImsSmsServiceState= ?(IMS_SMS_(?:NOT_AVAILABLE|LIMITED_SERVICE|FULL_SERVICE)) ?; ?ImsVolteServiceState= ?(IMS_VOLTE_(?:NOT_AVAILABLE|LIMITED_SERVICE|FULL_SERVICE))$/.exec(s);
+  if(m&&Object.hasOwn(imsNames,m[1]))event({kind:'ims',state:m[1],smsService:m[2],volte:m[3]},utc);
+  for(const [phrase,domain,code] of denials)if(s===phrase)event({kind:'reject',domain,code},utc);
+ }
+ const str=(i,n)=>ascii.decode(bytes.subarray(i,i+n)).replace(/[\x00 ]+$/g,'');
+ // ATM2 018.003.020 SMS/RECV has 10 typed arguments. Inspect structure only.
+ function smsShape(i,end,count,little){
+  const unknown={kind:'smsReceived',payload:'unknown'};
+  if(count!==10)return unknown;
+  let coding;
+  for(let a=1;a<count;a++){
+   if(i+4>end)return unknown;
+   const type=b.getUint32(i,little);i+=4;
+   if(a===1||a===7){
+    const len=a===1?8:4;
+    if(type!==(a===1?0x24:0x23)||i+len>end)return unknown;
+    if(a===7)coding=b.getInt32(i,little);
+    i+=len;continue;
+   }
+   if(i+2>end)return unknown;
+   const n=b.getUint16(i,little);i+=2;
+   if(i+n>end)return unknown;
+   if(a===9){
+    if(type!==0x400||i+n!==end)return unknown;
+    const branch=[0,240,241,242,243].includes(coding)?'text':[4,244,245,246,247].includes(coding)?'data':'unknown';
+    return {kind:'smsReceived',payload:n?'present':'empty',branch};
+   }
+   if(type!==0x200&&type!==0x8200)return unknown;
+   // Skip sender and class values, inspect only constant field labels.
+   if(a%2===0&&(n>64||str(i,n).trim()!==({2:'Originating Address=',4:'Class=',6:'dcs=',8:'Payload='})[a]))return unknown;
+   i+=n;
+  }
+  return unknown;
+ }
+ function decode(i,end,count,little,ctx){
+  if(count<1||count>32)return null;
+  let parts=[];
+  for(let a=0;a<count;a++){
+   if(i+6>end)return null;
+   const type=b.getUint32(i,little),n=b.getUint16(i+4,little);i+=6;
+   if(type!==0x200&&type!==0x8200||!n||i+n>end||n>512)return null;
+   const x=str(i,n);i+=n;
+   // Only the shape of the remaining arguments can leave this function.
+   if(ctx==='sms'&&a===0&&x.startsWith('Received SMS message. Timestamp='))return smsShape(i,end,count,little);
+   parts.push(x);
+  }
+  return i===end?parts.join(' '):null;
+ }
+ if(binary){
+  for(let p=0;p<bytes.length;){
+   if(p+20>bytes.length||b.getUint32(p)!==0x444c5401){r.truncated=true;break;}
+   const storageId=str(p+12,4);
+   const h=p+16,t=bytes[h],end=h+b.getUint16(h+2);
+   if(end<h+4||end>bytes.length){r.truncated=true;break;}
+   const sec=b.getUint32(p+4,true),us=b.getUint32(p+8,true);
+   p=end;r.units++;
+   if((t&0xe1)!==0x21){r.unsupported++;continue;}
+   const x=h+4+((t&4)?4:0)+((t&8)?4:0)+((t&16)?4:0);
+   if(x+10>end){r.unsupported++;continue;}
+   const ecu=t&4?str(h+4,4):storageId;
+   if(ecu!=='ATM2'){r.foreignRecords++;continue;}
+   const app=str(x+2,4),id=str(x+6,4);
+   const ctx=app==='NTRM'&&id==='REG'?'reg':app==='SMS'&&id==='RECV'?'sms':null;
+   if(!ctx)continue;
+   r.contexts++;
+   if((bytes[x]&15)!==1){r.unsupported++;continue;}
+   const s=decode(x+10,end,bytes[x+1],!(t&2),ctx);
+   if(s===null){r.unsupported++;continue;}
+   const utc=sec>=946684800&&sec<4102444800&&us<1000000?new Date(sec*1000+Math.floor(us/1000)).toISOString():null;
+   if(typeof s==='string')match(ctx,s,utc);else event(s,utc);
+  }
+ }else{
+  if(bytes.subarray(0,512).includes(0))throw Error('format');
+  for(let i=0;i<bytes.length;){
+   let end=bytes.indexOf(10,i);if(end<0)end=bytes.length;
+   r.units++;
+   if(end-i<=65536){
+    const s=str(i,end-i);
+    const m=/(?:^|[\s,;[\]|])(?:NTRM[\s,;:|/]+REG|SMS[\s,;:|/]+RECV)(?=[\s,;:\]|])/.exec(s.slice(0,280));
+    if(m){
+     r.contexts++;
+     const ctx=m[0].includes('NTRM')?'reg':'sms';
+     const tail=s.slice(m.index+m[0].length).trim();
+     const k=tail.search(ctx==='reg'?/Current\s+IMS states:|(?:Data|Voice) Registration Denied, Reason:/:/Received (?:Text )?SMS message\./);
+     if(k>=0&&k<=160&&/^[\s\w.,;:|[\]\-\/]*$/.test(tail.slice(0,k)))match(ctx,tail.slice(k));
+    }
+   }else r.unsupported++;
+   i=end+1;
+  }
+ }
+ return r;
+}
+const el=id=>document.getElementById(id);
+let report=null,token=0;
+function reset(){
+ ++token;report=null;el('file').value='';el('status').textContent='Ожидание файла';
+ for(const id of ['results','clear','save'])el(id).hidden=true;
+ for(const id of ['events','ims','detail','ps','cs','psLabel','csLabel','sms'])el(id).textContent='';
+}
+function where(row){return '#'+row.index+(row.utc?' · '+row.utc:'');}
+function display(r){
+ el('clear').hidden=false;
+ el('status').textContent=(r.source==='text'?'Строк ':'Записей ')+r.units+' · Целевых контекстов '+r.contexts+' · Совпадений '+r.eventCount+
+   (r.foreignRecords?' · Другой или неизвестный ECU '+r.foreignRecords:'')+' · Пропущено по формату '+r.unsupported+(r.truncated?' · Чтение остановлено на повреждённой записи':'')+
+   (!r.eventCount?' · Нужны подробные записи NTRM / REG или SMS / RECV':'');
+ if(!r.eventCount)return;
+ el('results').hidden=false;el('save').hidden=false;
+ el('ims').textContent=r.ims?imsNames[r.ims.state]:'Нет данных';
+ el('detail').textContent=r.ims?where(r.ims):'';
+ for(const k of ['ps','cs']){
+  const item=r[k],reason=item&&denials.find(d=>d[1]===item.domain&&d[2]===item.code);
+  el(k).textContent=reason?'Код '+item.code:'Нет данных';
+  el(k+'Label').textContent=reason?reason[3]+' · '+where(item):'';
+ }
+ el('sms').textContent='Отметок приёма SMS — '+r.smsReceivedRecords+'. Отметок игнорирования текстовых SMS — '+r.textIgnoredRecords+'. Непустое поле Payload подтверждено в '+r.payloadRecords+' записях. Проверяется только структура бинарного DLT.';
+ for(const e of r.events.slice(-30).reverse()){
+  const li=document.createElement('li');
+  li.textContent=where(e)+'　'+(e.kind==='ims'?'IMS · '+imsNames[e.state]:e.kind==='reject'?e.domain+' · Код '+e.code:
+    e.kind==='smsReceived'?'Приём SMS'+(e.payload==='present'?' · Есть поле данных':'')+(e.branch==='text'?' · Текст':e.branch==='data'?' · Данные':''):'Текстовая SMS проигнорирована');
+  el('events').append(li);
+ }
+}
+el('choose').onclick=()=>el('file').click();
+el('clear').onclick=reset;
+el('file').onchange=async()=>{
+ const f=el('file').files[0];if(!f)return;
+ reset();const id=token;
+ el('status').textContent='Чтение журнала…';
+ try{
+  if(f.size>67108864)throw Error('size');
+  const bytes=new Uint8Array(await f.arrayBuffer());
+  if(id!==token)return;
+  report=parse(bytes);display(report);
+ }catch(e){if(id===token){reset();el('status').textContent='Файл не прочитан. Проверьте формат и размер до 64 МиБ.';}}
+};
+el('save').onclick=()=>{
+ if(!report||!report.eventCount)return;
+ const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download='ATM-Link-DLT-summary.json';a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),2000);
+};
+</script></html>

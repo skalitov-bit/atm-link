@@ -1,10 +1,10 @@
 {
   "id": "atm_link",
-  "version": "1.4.0",
+  "version": "1.7.0",
   "title": "ATM Link",
   "loggingId": "ATML",
   "vendor": "custom",
-  "description": "Профили eSIM и статусы загрузки и переключения в ATM2, ошибки регистрации, отчёт JSON по QR.",
+  "description": "Диагностика входящих SMS и трассировки, регистрация, локализация и профили SIM. Отчёт по QR.",
   "mguHmi": [
     "ID7"
   ],
@@ -35,6 +35,7 @@
       "vehicleFinderSwitch": "rs"
     },
     "de.bmw.infotainment.telematic.provisioning.Provisioning": {
+      "_methods": ["getValueJSON", "setFilterForProvisioningData", "getValue"],
       "provisioningDataState": "rs",
       "provisioningUpdateState": "rs",
       "lastTimestamp": "rs",
@@ -56,6 +57,11 @@
       "roamingEnabled": "rs",
       "telephonyEnabled": "rs",
       "signalStrength": "rs"
+    },
+    "de.bmw.infotainment.systemfunctions.diagnostics.job.SysInfra.DiagSysInfraLogTrace": {
+      "_instances": "Inst1",
+      "_methods": ["StatusInternalTrace"],
+      "_optional": "Read MGU internal trace status only"
     },
     "com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu": {
       "_instances": "SystemFunctionsInternalTasuInst1",

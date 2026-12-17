@@ -84,7 +84,9 @@ async function controllerTest(){
         if(q==='22d26e')rx(frame(Buffer.concat([b('62d26e310004'),Buffer.from(privateId+'\x00310170987654321\x00')])));
         else rx(frame(responses[q]));
     });
-    const ctx={signals:Object.assign({},t.adapter,{watch:async()=>({})}),log:{warn(msg){throw Error(msg);}},
+    const ctx={signals:Object.assign({},t.adapter,{watch:async iface=>iface.endsWith('.Provisioning')?{
+            available:true,readSubscription:async(i,scalar)=>({errorInfo:0,value:scalar?'250,262':['250,262','5','15','0','']})
+        }:{}}),log:{warn(msg){throw Error(msg);}},
         dataDir:temp,canvas:(w,h)=>new Canvas(w,h),ui:{onClick(k,fn){buttons[k]=fn;},
         onVisible(fn){show=on=>fn('MAIN',on);},isVisible:()=>false,image:()=>{}}};
     Share.prototype.open=function(report){exported=report;};
@@ -101,12 +103,29 @@ async function controllerTest(){
         for(let i=0;ctrl.state().localization.state==='reading'&&i<300;i++)await sleep(20);
         assert.strictEqual(ctrl.state().localization.state,'ok');
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,1);
+        buttons.PAGE();assert.strictEqual(ctrl.state().page,9);
+        assert.strictEqual(ctrl.state().subscription.state,'idle');
+        buttons.SAVE();buttons.QR();assert(!exported);await sleep(50);
+        assert.strictEqual(ctrl.state().subscription.state,'ok');
+        buttons.PAGE();assert.strictEqual(ctrl.state().page,10);
+        buttons.LINE();assert.strictEqual(ctrl.state().profilePage,1);
+        buttons.PAGE();assert.strictEqual(ctrl.state().page,11);
+        assert.strictEqual(ctrl.state().inbox.mguTrace.state,'idle');
+        buttons.SAVE();buttons.QR();assert(!exported);await sleep(50);
+        assert.strictEqual(ctrl.state().inbox.mguTrace.state,'noInterface');
         buttons.QR();assert.strictEqual(ctrl.state().page,5);
+        assert.strictEqual(exported.inbox.live.state,'notExposed');
+        assert.strictEqual(exported.inbox.mguTrace.state,'noInterface');
+        assert.strictEqual(exported.registration.bmw.records[0].reason17F0,'0x08');
+        assert.strictEqual(exported.registration.rejectCause.state,'notExposed');
+        assert.deepStrictEqual(exported.subscription.mccs,['250','262']);
+        assert.strictEqual(exported.subscription.context.download,3);
         assert.strictEqual(exported.localization.download.targetMcc,'250');
         assert.strictEqual(exported.d26e.slots[0].status,4);
         assert(!JSON.stringify(exported).includes(privateId));assert.strictEqual(t.sent.length,8);
         show(false);
         assert.strictEqual(ctrl.state().localization.state,'idle');
+        assert.strictEqual(ctrl.state().subscription.state,'idle');
     }finally{
         if(show)show(false);Share.prototype.open=original;
         const file=path.join(temp,'atm-link-history.json');

@@ -24,8 +24,10 @@ function start(ctx) {
     const ui=ctx.ui, model=new M.Model(), file=path.join(ctx.dataDir,'atm-link-v1.json');
     const subs={},health={}, journal=new J.Journal(path.join(ctx.dataDir,'atm-link-history.json'));
     const share=new Share();
+    const inbox=new (require('./inbox').Inbox)(ctx.signals,()=>{dirty=true;});
     const reader=new (require('./d26e').Reader)(ctx.signals,()=>{dirty=true;});
     const batch=new (require('./localization').Batch)(ctx.signals,()=>{dirty=true;});
+    const probe=new (require('./subscription').Probe)(()=>{dirty=true;});
     let report=null,qr=null,qrValue='',lastStatus='',lastCount=0;
     function sample(now){
         const a=model.view(now,1),b=model.view(now,2);
@@ -37,7 +39,7 @@ function start(ctx) {
     }
     function freeze(v,now){
         stopShare();sample(now);journal.flush(now,true);
-        report=J.report(v,saved,journal.rows,now,reader.result,batch.result);share.open(report);
+        report=J.report(v,saved,journal.rows,now,reader.result,batch.result,probe.result,inbox.summary());share.open(report);
     }
     let saved=readSaved(file),chosen=0,profilePage=0,page=0,visible=false,init=false;
     let pending='',deadline=0,note='',noteUntil=0,dirty=true,lastRender=0,beat=null,poll=null;
@@ -51,7 +53,7 @@ function start(ctx) {
                 qrValue=value;
             }
         }
-        return {v:model.view(now,chosen,health),page:page,profilePage:profilePage,d26e:reader.result,localization:batch.result,rows:journal.rows,failed:journal.failed,
+        return {v:model.view(now,chosen,health),page:page,profilePage:profilePage,d26e:reader.result,localization:batch.result,subscription:probe.result,inbox:inbox.summary(),rows:journal.rows,failed:journal.failed,
             transfer:{qr:share.url?qr:null,report:report,status:share.status,downloads:share.downloads,
                left:Math.max(0,Math.ceil((share.expires-now)/1000))},saved:saved,chosen:chosen,health:health,note:now<noteUntil?note:''};
     }
@@ -77,15 +79,40 @@ function start(ctx) {
         const now=Date.now(),v=model.view(now,chosen,health);
         const confirm=pending===k&&now<deadline;
         pending='';note='';noteUntil=0;
-        if((page===7||page===8)&&k==='SAVE'){
+        if(page===11&&k==='SAVE'){
+            if(!inbox.start())show('Между запросами нужно подождать 10 секунд');
+            render(true);return;
+        }
+        if(page===9&&k==='SAVE'){
+            if(!probe.start(subs.Provisioning1,model.view(now,1),reader.result,batch.result,journal.rows))show('Повторная проверка через 10 секунд');
+            else profilePage=0;
+            render(true);return;
+        }
+        if(page===9&&k==='LINE'){
+            const n=(probe.result.mccs||[]).length;
+            if(n>12)profilePage=(profilePage+1)%Math.ceil(n/12);
+            else show('«Линия» листает длинный список стран');
+            render(true);return;
+        }
+        if(page===11&&k==='LINE'){
+            show('Пока нет записей SMS для просмотра');render(true);return;
+        }
+        if(page===10&&k==='LINE'){
+            const n=((batch.result.network||{}).records||[]).length;
+            if(n>1)profilePage=(profilePage+1)%n;
+            else show('Нет других записей 03178A');
+            render(true);return;
+        }
+        if((page===7||page===8||page===10)&&k==='SAVE'){
+            if(page===10)profilePage=0;
             if(!(page===7?reader:batch).start())show('Между запросами нужно подождать 10 секунд');
             render(true);return;
         }
-        if((page===7||page===8)&&k==='REMOVE'){
+        if(page>=7&&k==='REMOVE'){
             show('Для удаления снимка откройте «Сравнение»');render(true);return;
         }
-        if(k==='QR'&&(reader.job||batch.running)){
-            show('Подождите завершения проверки ATM2');render(true);return;
+        if(k==='QR'&&(reader.job||batch.running||probe.job||inbox.job)){
+            show('Дождитесь завершения проверки');render(true);return;
         }
         if(k==='QR'){
             if(page===5&&(share.status==='ready'||share.status==='starting')){
@@ -95,7 +122,7 @@ function start(ctx) {
         }
         if(k==='PAGE'){
             if(page===5){stopShare();page=0;}
-            else {if(page===7)reader.cancel();if(page===8)batch.cancel();page=page===4?6:page===8?0:page+1;}
+            else {if(page===7)reader.cancel();if(page===8||page===10)batch.cancel();if(page===9)probe.cancel();if(page===11)inbox.cancel();page=page===4?6:page===11?0:page+1;}
             profilePage=0;
         }else if(page===5){
             if(k==='SAVE'){freeze(v,now);}
@@ -188,7 +215,7 @@ function start(ctx) {
         if(visible===on)return;
         if(!on){
             sample(Date.now());journal.flush(Date.now(),true);
-            stopShare();reader.reset();batch.reset();if(page===5)page=0;
+            stopShare();reader.reset();batch.reset();probe.reset();inbox.reset();if(page===5)page=0;
         }
         visible=on;pending='';note='';model.reset();journal.reset();profilePage=0;
         Object.keys(health).forEach(k=>{if(k.indexOf('#')>=0)delete health[k];});

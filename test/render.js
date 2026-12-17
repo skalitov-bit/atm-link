@@ -90,3 +90,18 @@ view.localization={state:'ok',at:now,info:{state:'ok',availability:255,matches:[
     switch:{state:'ok',status:6},dtc:{state:'ok',availability:255,matches:[
         {code:'03178A',status:9},{code:'B7F30E',status:8}]},network:{state:'ok',records:[{record:1,cdReason:8,domain:'PS'}]}};
 png('loc',view);
+
+view.page=9;view.subscription={state:'idle'};png('sub-idle',view);
+view.subscription={state:'ok',retries:5,timer:15,mccs:['204','222','234','250','262','310','311'],
+ listMatch:true,context:{observedMcc:'250',source:3,cs:10,cacheMatch:false,download:4}};
+png('sub',view);
+view.subscription.mccs=['000'];view.subscription.listMatch=false;png('sub-no',view);
+view.subscription={state:'invalidExpression'};png('sub-failed',view);
+
+view.page=10;view.profilePage=0;view.v={...partial,cs:10};view.localization={state:'idle'};png('reg-idle',view);
+view.localization={state:'ok',info:{state:'ok',matches:[{code:'B7F314'}]},network:{state:'ok',records:[
+    {record:1,cdReason:12,ps:3,cs:0},{record:2,cdReason:8,ps:7,cs:0,domain:'PS'}]}};
+view.profilePage=1;view.rows=[partial];png('reg',view);
+
+view.page=11;view.profilePage=0;view.inbox={mguTrace:{state:'idle'}};png('sms',view);
+view.inbox.mguTrace={state:'ok',code:4};png('sms-status',view);
