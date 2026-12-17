@@ -32,7 +32,7 @@ Object.keys(fields).forEach(f=>handlers[f]=v=>{callbacks++;model.put(s,f,v,10);}
 async function run(){
     const sub=await mod.exports.watch(service.iface,'1',handlers,null,{active:()=>active,availability:on=>{if(!on)model.drop(s);}});
     assert(!sub.error);await tick();
-    assert.strictEqual(calls,4);assert.strictEqual(callbacks,4);
+    assert.strictEqual(calls,5);assert.strictEqual(callbacks,5);
     assert.strictEqual(model.view(10,1).ps,3);
     events.registerState({registerStateStructure:{packetSwitchedNetworkRegisterState:4}});
     assert.strictEqual(model.view(10,1).ps,4);
@@ -44,10 +44,10 @@ async function run(){
     pending({packetSwitchedNetworkRegisterState:3});await tick();
     assert.strictEqual(model.view(10,1).ps,1);
     mock.getValue=original;
-    active=false;sub.invalidate();sub.refresh();await tick();assert.strictEqual(calls,4);
+    active=false;sub.invalidate();sub.refresh();await tick();assert.strictEqual(calls,5);
     active=true;online=false;connection(false);sub.refresh();await tick();
-    assert.strictEqual(model.view(10,1).fields,0);assert.strictEqual(calls,4);
-    online=true;connection(true);await tick();assert.strictEqual(calls,8);
+    assert.strictEqual(model.view(10,1).fields,0);assert.strictEqual(calls,5);
+    online=true;connection(true);await tick();assert.strictEqual(calls,10);
     assert.strictEqual(model.view(10,1).rat,7);
     console.log('Mock SOME/IP OK: fetch, notification, visibility, loss, return');
 }

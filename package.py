@@ -23,6 +23,10 @@ if catalog_path:
         for f in s['fields']:
             item=db['interfaces'][iface]['fields'][f]
             assert 'getter' in item and 'notifier' in item
+            if f=='profiles':
+                assert item['dimension']==1 and item['arrayMaxLength']==255
+                fields={x['name']:x['dataRef'].split('.')[-1] for x in db['datatypes'][item['dataRef']]['members']}
+                assert fields['profileStatus']=='CSimProfileStatus' and fields['lockStatus']=='CSimProfileLockStatus'
             assert item['dataRef'].split('.')[-1]==schema['types'][name+'.'+f]
     for enum,values in schema['enums'].items():
         assert any(z.get('name')==enum and z.get('items')==values for z in db['datatypes'].values()),enum
@@ -101,7 +105,7 @@ toolData=buf.getvalue()
 verify_tool(root/'dist'/toolName)
 desc.update(author='skalitov-bit',highest=ver,texts={'ru':{'title':'ATM Link','description':spec['description']}},
     requires={component['id']:component['version']})
-desc['description']='Network history, OTA and RemoteServices diagnostics. Scan a single QR to download the full JSON over the car hotspot.'
+desc['description']='Read-only eSIM profiles, modem, OTA and RemoteServices diagnostics. Scan a single QR to download the full JSON over the car hotspot.'
 tool={k:component[k] for k in ('id','title','kind','description','version','mguHmi','uninstallable','requires')}
 tool.update(author='skalitov-bit',highest=tool['version'],
     texts={'ru':{'title':tool['title'],'description':'Передача полного отчёта ATM Link по QR через точку доступа автомобиля.'}},
@@ -136,7 +140,7 @@ for item in catalog['components']:
 (root/'atm_link.png').write_bytes(icon)
 srcname=folder/('ATM-Link-'+ver+'-src.zip')
 with zipfile.ZipFile(srcname,'w',zipfile.ZIP_DEFLATED) as z:
-    paths=[root/s for s in ('BUILD.md','README.md','icon.js','package.py','verify_tool.py','test/check.js','test/signals.js','test/render.js','test/diagnostics.js','test/transfer.js','preview.png','report.png','diagnostics.png','catalog.json','atm_link.png')]
+    paths=[root/s for s in ('BUILD.md','README.md','icon.js','package.py','verify_tool.py','test/check.js','test/signals.js','test/render.js','test/diagnostics.js','test/transfer.js','test/esim.js','preview.png','report.png','diagnostics.png','catalog.json','atm_link.png')]
     for top in [root/'kit',root/'apps',root/'native']:
         paths += [p for p in top.rglob('*') if p.is_file() and '__pycache__' not in p.parts]
     for p in sorted(paths):z.write(p,p.relative_to(root).as_posix())

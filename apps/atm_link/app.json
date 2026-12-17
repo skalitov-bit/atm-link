@@ -1,10 +1,10 @@
 {
   "id": "atm_link",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "title": "ATM Link",
   "loggingId": "ATML",
   "vendor": "custom",
-  "description": "Журнал регистрации в сети, диагностика OTA и RemoteServices, полный отчёт JSON по QR через Wi-Fi автомобиля.",
+  "description": "Профили eSIM, состояние модема, сеть и ConnectedDrive. Полный отчёт по QR через Wi-Fi автомобиля.",
   "mguHmi": [
     "ID7"
   ],
@@ -18,7 +18,8 @@
         "1",
         "2"
       ],
-      "_optional": "Telephone readouts"
+      "_optional": "Telephone readouts",
+      "nadInfo": "rs"
     },
     "de.bmw.infotainment.DataCommunication": {
       "dataConnectionState": "rs",
@@ -40,6 +41,21 @@
       "_optional": "Provisioning readouts",
       "updateStartable": "rs",
       "isTestOTA": "rs"
+    },
+    "de.bmw.infotainment.telematic.simprofileselector.SimProfileSelector": {
+      "_instances": "1",
+      "_optional": "SimProfileSelector readouts",
+      "profiles": "rs"
+    },
+    "de.bmw.infotainment.telematic.esimproxy.EsimProxy": {
+      "_instances": "EsimProxy_1",
+      "_optional": "EsimProxy readouts",
+      "status": "rs",
+      "lockStatus": "rs",
+      "dataEnabled": "rs",
+      "roamingEnabled": "rs",
+      "telephonyEnabled": "rs",
+      "signalStrength": "rs"
     }
   },
   "screens": [

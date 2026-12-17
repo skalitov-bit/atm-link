@@ -37,8 +37,14 @@ function header(g,m){
     bars(g,30,51,32,5,C.cyan,C.line);
     text(g,'ATM LINK',87,50,189,34,C.white);
     g.fillRect(277,19,2,36,C.line);
-    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR'][m.page],307,50,305,34,C.white);
-    for(let i=0;i<6;i++)g.roundRect(614+30*i,32,22,7,3,i===m.page?C.cyan:C.line);
+    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM'][m.page],307,50,305,34,C.white);
+    const pos=m.page===5?6:m.page===6?5:m.page;
+    for(let i=0;i<7;i++)g.roundRect(614+26*i,32,20,7,3,i===pos?C.cyan:C.line);
+    if(m.page===6){
+        text(g,'Только чтение',1120,47,319,28,C.cyan,'right');
+        text(g,'Профили и модем',1560,47,403,28,C.soft,'right');
+        return;
+    }
     if(m.page===5){
         text(g,'Отчёт от  '+J.stamp(Date.parse(m.transfer.report.utc)),1560,47,650,28,C.soft,'right');
         return;
@@ -123,12 +129,12 @@ function sources(g,m){
         text(g,c+' / '+a[3],x+1116,y+37,118,27,C.white,'right');
         text(g,c===a[3]?'Все поля':c?'Часть полей':s==='failed'?'Нет интерфейса':s==='offline'?'Недоступно':'Нет показаний',1537,y+37,364,27,c?C.cyan:C.muted,'right');
     });
-    footer(g,m,'* Выбранная линия телефона','Кнопка «Линия» меняет источник показаний. Номер линии не определяет номер SIM.',C.cyan);
+    footer(g,m,'* Выбранная линия телефона','Кнопка «Линия» меняет источник показаний. Профили eSIM и модем — на экране после журнала.',C.cyan);
 }
 function draw(g,m){
     g.clear(C.base);
     header(g,m);
-    [summary,compare,sources,details,journal,exportQR][m.page](g,m);
+    [summary,compare,sources,details,journal,exportQR,esim][m.page](g,m);
 }
 module.exports={draw,bars};
 
@@ -212,4 +218,52 @@ function exportQR(g,m){
     text(g,'Ссылка действует ещё '+Math.ceil(t.left/60)+' мин.    «QR» закроет доступ.',546,398,990,32,C.good);
     text(g,'Оставьте экран открытым до завершения загрузки.',546,444,995,27,C.soft);
     text(g,'В файле есть время и коды сетей. «Снимок» создаст новую ссылку.',546,485,995,25,C.muted);
+}
+
+function esim(g,m){
+    const e=m.v.esim,s=e.selector,p=e.proxy,profiles=s.profiles||[];
+    const states={waiting:'Нет ответа',offline:'Сервис недоступен',unavailable:'Нет интерфейса',
+        stale:'Данные устарели',unknown:'Неизвестный формат',empty:'Список пуст',ok:'Есть данные',partial:'Часть данных'};
+    const status=['Включён','Выключен','Нет профиля','Настройка','Ошибка связи','Подтверждение','В другом авто'];
+    const locks=['Нет','Пользователь','PIN','PUK','Постоянная'];
+    const yes=v=>v===true?'Вкл.':v===false?'Выкл.':'—';
+    const page=(m.profilePage||0)%Math.max(1,Math.ceil(profiles.length/4));
+    outline(g,30,606,'Профили cSIM',s.count===undefined?'—':s.count+' шт.');
+    outline(g,656,493,'EsimProxy',p.state==='ok'?'MGU':'—');
+    outline(g,1169,401,'Модем','NAD');
+    if(profiles.length){
+        text(g,'Профиль',55,180,132,23,C.muted);
+        text(g,'Статус',201,180,167,23,C.muted);
+        text(g,'Блокировка',611,180,209,23,C.muted,'right');
+        profiles.slice(page*4,page*4+4).forEach((r,i)=>{
+            const y=224+i*43;
+            if(i%2===0)g.fillRect(40,y-30,586,40,C.stripe);
+            g.circle(67,y-9,7,r.status===0?C.good:C.muted);
+            text(g,'№ '+r.index,88,y,108,27,C.white);
+            text(g,status[r.status]||'—',201,y,195,27,r.status===0?C.good:C.soft);
+            text(g,r.locked===true?'Да':r.locked===false?'Нет':'—',611,y,196,27,r.locked?C.warn:C.white,'right');
+        });
+    }else{
+        text(g,states[s.state],55,233,552,39,s.state==='empty'?C.cyan:C.soft);
+        text(g,s.state==='empty'?'MGU вернул 0 записей cSIM.':'Число профилей неизвестно.',55,291,554,26,C.muted);
+    }
+    const items=[['Статус',status[p.status]],['Блокировка',locks[p.lockStatus]],
+        ['Роуминг',yes(p.roamingEnabled)],['Данные',yes(p.dataEnabled)],['Телефония',yes(p.telephonyEnabled)]];
+    if(p.state==='ok')items.forEach((a,i)=>{
+        text(g,a[0],681,185+i*44,188,26,C.soft);
+        text(g,a[1]||'—',1124,185+i*44,248,27,C.white,'right');
+    });
+    else text(g,states[p.state],681,246,444,35,C.soft);
+    [1,2].forEach((line,i)=>{
+        const r=e.modems[line],v=r.nadInfo,y=182+i*105;
+        text(g,'Линия '+line,1194,y,135,24,C.muted);
+        text(g,v?[v.smcc,v.smnc].filter(Boolean).join(' / ')||'—':states[r.state],1545,y,211,26,v?C.cyan:C.soft,'right');
+        text(g,v?[v.vendor,v.version].filter(Boolean).join('  ')||'Версия неизвестна':'—',1194,y+43,351,26,C.white);
+        if(!i)g.fillRect(1194,y+63,351,2,C.line);
+    });
+    const title=profiles.length>4?'Страница '+(page+1)+' из '+Math.ceil(profiles.length/4)+'    /    «Линия» листает профили':
+        s.state==='partial'?'Часть статусов неизвестна    /    Подтверждено включённых    '+s.enabled.length:
+        profiles.length?'Включено профилей cSIM    '+s.enabled.length:
+        'SimProfileSelector    /    '+states[s.state];
+    footer(g,m,title,'Список cSIM может не включать служебную SIM BMW. Статус EsimProxy показан отдельно.',C.cyan);
 }

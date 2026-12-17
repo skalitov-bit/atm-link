@@ -15,14 +15,14 @@ function eq(v,e){assert.deepStrictEqual(v,e);n++;}
 function check(t){assert(t);n++;}
 function unit() {
     const M=new m.Model(), s=M.list;
-    eq(s.length,5);
+    eq(s.length,7);
     for(const a of s){
         const p=manifest.proxies[a.iface];
         check(p);
         for(const f of a.fields)eq(p.attributes[f],'rs');
         eq(p.methods||[],a.name==='Provisioning'?['getValueJSON','setFilterForProvisioningData']:[]);
     }
-    eq(Object.keys(spec.signals).length,4);
+    eq(Object.keys(spec.signals).length,6);
     eq(m.parse('registerState',{registerStateStructure:{circuitSwitchedNetworkRegisterState:{value:0},packetSwitchedNetworkRegisterState:'REGISTRATION_DENIED'}}),{cs:0,ps:3});
     eq(m.parse('registerState',{value:[{packetSwitchedNetworkRegisterState:1}]}).ps,1);
     eq(m.parse('lockState',0).sim,0);
@@ -80,7 +80,12 @@ async function live(){
     eq(first.line,2);eq(first.data,0);eq(first.operator,'Demo');eq(first.send,1);eq(first.profile,3);
     await click('PAGE');await click('PAGE');await click('PAGE');
     const history=path.join(area,'atm-link-history.json');
-    await click('PAGE');await click('QR');check(fs.existsSync(history));
+    await click('PAGE');await click('PAGE');
+    const sel=m.services.SimProfileSelector.iface;
+    eq(hu.subs[sel].length,1);
+    hu.feed(sel,'profiles',Array.from({length:6},(_,i)=>({profileStatus:i%2,lockStatus:false})));
+    hu.feed(m.services.EsimProxy.iface,'roamingEnabled',false);
+    await click('LINE');await click('QR');check(fs.existsSync(history));
     await click('PAGE');await click('LINE');await click('LINE');
     cb.registerState({packetSwitchedNetworkRegisterState:1});
     await click('SAVE');eq(ctrl.readSaved(savePath).ps,3);

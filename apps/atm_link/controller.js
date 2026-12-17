@@ -37,7 +37,7 @@ function start(ctx) {
         stopShare();sample(now);journal.flush(now,true);
         report=J.report(v,saved,journal.rows,now);share.open(report);
     }
-    let saved=readSaved(file),chosen=0,page=0,visible=false,init=false;
+    let saved=readSaved(file),chosen=0,profilePage=0,page=0,visible=false,init=false;
     let pending='',deadline=0,note='',noteUntil=0,dirty=true,lastRender=0,beat=null,poll=null;
     function show(s){note=s;noteUntil=Date.now()+5500;dirty=true;}
     function state(){
@@ -49,7 +49,7 @@ function start(ctx) {
                 qrValue=value;
             }
         }
-        return {v:model.view(now,chosen),page:page,rows:journal.rows,failed:journal.failed,
+        return {v:model.view(now,chosen,health),page:page,profilePage:profilePage,rows:journal.rows,failed:journal.failed,
             transfer:{qr:share.url?qr:null,report:report,status:share.status,downloads:share.downloads,
                left:Math.max(0,Math.ceil((share.expires-now)/1000))},saved:saved,chosen:chosen,health:health,note:now<noteUntil?note:''};
     }
@@ -72,7 +72,7 @@ function start(ctx) {
     }
     function click(k){
         if(!visible)return;
-        const now=Date.now(),v=model.view(now,chosen);
+        const now=Date.now(),v=model.view(now,chosen,health);
         const confirm=pending===k&&now<deadline;
         pending='';note='';noteUntil=0;
         if(k==='QR'){
@@ -83,7 +83,8 @@ function start(ctx) {
         }
         if(k==='PAGE'){
             if(page===5){stopShare();page=0;}
-            else page=(page+1)%5;
+            else page=page===4?6:page===6?0:page+1;
+            profilePage=0;
         }else if(page===5){
             if(k==='SAVE'){freeze(v,now);}
             else {stopShare();page=0;}
@@ -96,6 +97,10 @@ function start(ctx) {
                 try{journal.clear();show('Журнал очищен');}
                 catch(e){show('Ошибка очистки журнала');}
             }
+            render(true);return;
+        }
+        if(k==='LINE'&&page===6&&v.esim.selector.count>4){
+            profilePage=(profilePage+1)%Math.ceil(v.esim.selector.count/4);
             render(true);return;
         }
         if(k==='LINE'){
@@ -161,7 +166,7 @@ function start(ctx) {
             sample(Date.now());journal.flush(Date.now(),true);
             stopShare();if(page===5)page=0;
         }
-        visible=on;pending='';note='';model.reset();journal.reset();
+        visible=on;pending='';note='';model.reset();journal.reset();profilePage=0;
         if(on){
             render(true);
             if(!init)connect();else refresh();

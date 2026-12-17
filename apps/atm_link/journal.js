@@ -68,10 +68,10 @@ class Journal{
     }
 }
 function report(v,saved,history,now){
-    return {app:'ATM Link',version:'1.1.2',utc:new Date(now).toISOString(),
-        current:stamped(v,v.at),saved:saved?stamped(saved,saved.at):null,
+    return {app:'ATM Link',version:'1.2.0',utc:new Date(now).toISOString(),
+        current:stamped(v,v.at),esim:v.esim||null,saved:saved?stamped(saved,saved.at):null,
         available:Object.keys(v.counts).reduce((a,k)=>{if(/^(Telephone[12]|RemoteServices1|Provisioning1|DataCommunication1)$/.test(k)&&Number.isInteger(v.counts[k]))a[k]=v.counts[k];return a;},{}),
         history:history.slice(-limit).map(r=>stamped(r,r.at)),
-        units:'at = Unix ms. cs/ps = SOME/IP registration states, not network reject causes. code = PLMN. data = MGU connection. Missing fields are unknown.'};
+        units:'at = Unix ms. cs/ps = SOME/IP registration states, not network reject causes. code = PLMN. data = MGU connection. Missing fields are unknown. esim.selector is cSIM only, not a D26E inventory. Profile status 0=enabled, 1=disabled. Indices are local to this list. Proxy and modem are separate sources.'};
 }
 module.exports={Journal,report,stamp,clean};

@@ -7,7 +7,8 @@ module.exports = {
         "registerState",
         "signalQuality",
         "currentNetworkOperator",
-        "lockState"
+        "lockState",
+        "nadInfo"
       ],
       "instances": [
         "1",
@@ -48,6 +49,29 @@ module.exports = {
       ],
       "instances": [
         "1"
+      ]
+    },
+    "SimProfileSelector": {
+      "iface": "de.bmw.infotainment.telematic.simprofileselector.SimProfileSelector",
+      "fields": [
+        "profiles"
+      ],
+      "instances": [
+        "1"
+      ]
+    },
+    "EsimProxy": {
+      "iface": "de.bmw.infotainment.telematic.esimproxy.EsimProxy",
+      "fields": [
+        "status",
+        "lockStatus",
+        "dataEnabled",
+        "roamingEnabled",
+        "telephonyEnabled",
+        "signalStrength"
+      ],
+      "instances": [
+        "EsimProxy_1"
       ]
     }
   },
@@ -114,6 +138,26 @@ module.exports = {
     "VehicleFinderSwitchEnum": {
       "VEHICLEFINDER_OFF": 0,
       "VEHICLEFINDER_ON": 1
+    },
+    "ProfileLockReason": {
+      "NO_LOCK": 0,
+      "PERMANENT_LOCK": 4,
+      "PIN_LOCK": 2,
+      "PUK_LOCK": 3,
+      "USER_LOCK": 1
+    },
+    "ProfileStatus": {
+      "CONFIRM_ONBOARDING": 5,
+      "DISABLED": 1,
+      "ENABLED": 0,
+      "ERROR_CONNECTIVITY": 4,
+      "NO_PROFILE": 2,
+      "ONBOARDING": 3,
+      "USED_IN_ANOTHER_VEHICLE": 6
+    },
+    "CSimProfileStatus": {
+      "DISABLED": 1,
+      "ENABLED": 0
     }
   },
   "types": {
@@ -132,6 +176,14 @@ module.exports = {
     "RemoteServices.lscOtdFStatus": "UInt16",
     "RemoteServices.dealerMode": "Bool",
     "RemoteServices.remote360ProvisioningState": "Remote360ProvisioningStateEnum",
-    "RemoteServices.vehicleFinderSwitch": "VehicleFinderSwitchEnum"
+    "RemoteServices.vehicleFinderSwitch": "VehicleFinderSwitchEnum",
+    "Telephone.nadInfo": "NADInfoUnion",
+    "SimProfileSelector.profiles": "CSimProfile",
+    "EsimProxy.status": "ProfileStatus",
+    "EsimProxy.lockStatus": "ProfileLockStatus",
+    "EsimProxy.dataEnabled": "Bool",
+    "EsimProxy.roamingEnabled": "Bool",
+    "EsimProxy.telephonyEnabled": "Bool",
+    "EsimProxy.signalStrength": "Int16"
   }
 };

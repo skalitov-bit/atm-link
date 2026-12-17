@@ -65,3 +65,15 @@ function checkQR(name,value){
 checkQR('qr','http://192.0.2.1:8472/r/00000000000000000000000000000000/');
 view.transfer={report,status:'wifi',qr:null};
 png('no-hotspot',view);
+
+const demo=new Model();
+const feed=(key,f,v)=>demo.put(demo.list.find(s=>s.key===key),f,v,now);
+view.page=6;view.v=demo.view(now,0);png('esim-offline',view);
+feed('SimProfileSelector1','profiles',[]);
+view.v=demo.view(now,0);png('esim-empty',view);
+feed('SimProfileSelector1','profiles',[0,1,1,1].map((profileStatus,i)=>({profileStatus,lockStatus:i===1})));
+feed('Telephone1','nadInfo',{nadInfoStructure:{smcc:'262',smnc:'01',manufacturerIdentification:'Peiker',firmwareVersion:'018.003.020'}});
+const proxy=demo.list.find(s=>s.name==='EsimProxy');
+const example={status:0,lockStatus:{lockReason:0},dataEnabled:true,roamingEnabled:false,telephonyEnabled:true};
+Object.keys(example).forEach(f=>demo.put(proxy,f,example[f],now));
+view.v=demo.view(now,0);png('esim',view);

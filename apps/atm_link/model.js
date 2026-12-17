@@ -1,6 +1,7 @@
 'use strict';
 // Values here are SOME/IP enum values from the HU's catalog, not UDS status bytes.
 const schema = require('./schema');
+const E = require('./esim');
 const services = schema.services;
 const own = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
 const ok = x => x !== undefined && x !== null;
@@ -98,14 +99,15 @@ class Model {
     reset(){this.bins={};this.list.forEach(s=>this.bins[s.key]={});}
     put(s,field,value,t){
         if(!this.bins[s.key] || s.fields.indexOf(field)<0) return;
-        this.bins[s.key][field]={v:parse(field,value),t:t};
+        this.bins[s.key][field]={v:E.extra(s,field)?E.parse(field,value):parse(field,value),t:t};
     }
     drop(s){this.bins[s.key]={};}
-    view(now,chosen){
+    view(now,chosen,health){
         const groups={}, counts={}, times={};
         this.list.forEach(s=>{
             const data=groups[s.key]={};counts[s.key]=0;times[s.key]=0;
             s.fields.forEach(f=>{
+                if(E.extra(s,f))return;
                 const r=this.bins[s.key][f];
                 if(!r||now<r.t||now-r.t>ttl)return;
                 Object.assign(data,r.v);
@@ -123,6 +125,7 @@ class Model {
             Object.assign(out,groups[s.key]);
             out.at=Math.max(out.at,times[s.key]);out.fields+=counts[s.key];
         });
+        out.esim=E.collect(this.list,this.bins,health||{},now,ttl);
         out.operator=out.operator||out.alpha||'';
         return out;
     }

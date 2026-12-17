@@ -38,7 +38,12 @@ async function run(){
         lease:(ip,watch)=>api.start(ip,watch,()=>net.connect(control.address().port,card.address))});
     const now=Date.now();
     const rows=Array.from({length:120},(_,i)=>({line:1,at:now-120000+i*1000,ps:i%5,cs:10,code:'25002',data:i%3}));
-    const full=J.report(Object.assign({counts:{Telephone1:4}},rows[119]),rows[0],rows,now);
+    const model=new (require('../apps/atm_link/model').Model)();
+    const sel=model.list.find(s=>s.name==='SimProfileSelector');
+    model.put(sel,'profiles',Array.from({length:255},(_,i)=>({profileStatus:i%2,lockStatus:false,iccid:'PRIVATE'})),now);
+    const full=J.report(Object.assign(model.view(now,1),rows[119]),rows[0],rows,now);
+    assert.strictEqual(full.esim.selector.count,255);
+    assert(!JSON.stringify(full).includes('PRIVATE'));
     try{
         await s.open(full);await until(()=>s.status==='ready');
         assert(tagged&&opened===1);

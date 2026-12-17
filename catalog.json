@@ -5,8 +5,8 @@
       "id": "atm_link",
       "kind": "app",
       "title": "ATM Link",
-      "version": "1.1.2",
-      "description": "Network history, OTA and RemoteServices diagnostics. Scan a single QR to download the full JSON over the car hotspot.",
+      "version": "1.2.0",
+      "description": "Read-only eSIM profiles, modem, OTA and RemoteServices diagnostics. Scan a single QR to download the full JSON over the car hotspot.",
       "mguHmi": [
         "ID7"
       ],
@@ -14,17 +14,17 @@
       "icon": "atm_link.png",
       "iconSha256": "c35a3df0c62fa119dad0e0e3eb9a488e965f437854f905db001e5ddd00c4c5bd",
       "artifact": {
-        "name": "atm_link@1.1.2.tgz",
-        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.1.2/atm_link%401.1.2.tgz",
-        "size": 1032212,
-        "sha256": "ecdf6364f217d06ce396187f7f48cf403cc5c58d642b89e32d8b6a9e659c1580"
+        "name": "atm_link@1.2.0.tgz",
+        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.2.0/atm_link%401.2.0.tgz",
+        "size": 1036002,
+        "sha256": "8f8dbadf0a31711dbfd8019d11076c86bf35152a09d24d93fcdb0f8e7bd26ab7"
       },
       "author": "skalitov-bit",
-      "highest": "1.1.2",
+      "highest": "1.2.0",
       "texts": {
         "ru": {
           "title": "ATM Link",
-          "description": "Журнал регистрации в сети, диагностика OTA и RemoteServices, полный отчёт JSON по QR через Wi-Fi автомобиля."
+          "description": "Профили eSIM, состояние модема, сеть и ConnectedDrive. Полный отчёт по QR через Wi-Fi автомобиля."
         }
       },
       "requires": {
@@ -54,7 +54,7 @@
       },
       "artifact": {
         "name": "atm-link-report@1.0.1.tgz",
-        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.1.2/atm-link-report%401.0.1.tgz",
+        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.2.0/atm-link-report%401.0.1.tgz",
         "size": 3319,
         "sha256": "54cf62582685c29fd89ca5d3662b5f568e66d1110332d0a62e42fca300e91d50"
       }
