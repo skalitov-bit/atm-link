@@ -5,8 +5,8 @@
       "id": "atm_link",
       "kind": "app",
       "title": "ATM Link",
-      "version": "1.7.0",
-      "description": "MGU trace status, SMS diagnostics, registration, MCC list and ATM2 SIM localization. Scan a single QR to download the full JSON over the car hotspot.",
+      "version": "1.8.0",
+      "description": "Russian mobile network comparison, ATM2 network fault details and SIM diagnostics. Scan a single QR to download the full JSON over the car hotspot.",
       "mguHmi": [
         "ID7"
       ],
@@ -14,17 +14,17 @@
       "icon": "atm_link.png",
       "iconSha256": "c35a3df0c62fa119dad0e0e3eb9a488e965f437854f905db001e5ddd00c4c5bd",
       "artifact": {
-        "name": "atm_link@1.7.0.tgz",
-        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.7.0/atm_link%401.7.0.tgz",
-        "size": 1053511,
-        "sha256": "3519edb0d57a9786b83fc4cbe9fe85ca84c2a26b9d6a20c520cc57e6814719f7"
+        "name": "atm_link@1.8.0.tgz",
+        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.8.0/atm_link%401.8.0.tgz",
+        "size": 1058095,
+        "sha256": "75d497960c6cf5780dca14b7e3cd4cb353a2a294249bfaa4145b99cc64fb4f57"
       },
       "author": "skalitov-bit",
-      "highest": "1.7.0",
+      "highest": "1.8.0",
       "texts": {
         "ru": {
           "title": "ATM Link",
-          "description": "Диагностика входящих SMS и трассировки, регистрация, локализация и профили SIM. Отчёт по QR."
+          "description": "Сравнение регистрации в российских сетях, расшифровка 03178A, диагностика SIM и отчёт по QR."
         }
       },
       "requires": {
@@ -54,7 +54,7 @@
       },
       "artifact": {
         "name": "atm-link-report@1.0.1.tgz",
-        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.7.0/atm-link-report%401.0.1.tgz",
+        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.8.0/atm-link-report%401.0.1.tgz",
         "size": 3319,
         "sha256": "54cf62582685c29fd89ca5d3662b5f568e66d1110332d0a62e42fca300e91d50"
       }

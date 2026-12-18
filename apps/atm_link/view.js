@@ -37,12 +37,12 @@ function header(g,m){
     bars(g,30,51,32,5,C.cyan,C.line);
     text(g,'ATM LINK',87,50,189,34,C.white);
     g.fillRect(277,19,2,36,C.line);
-    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E','Локализация','Подписка SIM','Регистрация','Входящие SMS'][m.page],307,50,305,34,C.white);
-    const pos=m.page===5?11:m.page>5?m.page-1:m.page;
-    for(let i=0;i<12;i++)g.roundRect(614+16*i,32,14,7,3,i===pos?C.cyan:C.line);
+    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E','Локализация','Подписка SIM','Регистрация','Входящие SMS','Сети РФ'][m.page],307,50,305,34,C.white);
+    const pos=m.page===5?12:m.page>5?m.page-1:m.page;
+    for(let i=0;i<13;i++)g.roundRect(614+15*i,32,12,7,3,i===pos?C.cyan:C.line);
     if(m.page>=6){
         text(g,'Только чтение',1120,47,319,28,C.cyan,'right');
-        text(g,m.page===11?'ATM2   /   SMS':m.page===10?'Линия '+v.line+'   /   ATM2':m.page===9?'MGU   /   Provisioning':m.page===8?'ATM2   /   SIM':m.page===7?'Диагностика SIM':'Профили и модем',1560,47,403,28,C.soft,'right');
+        text(g,m.page===12?'Линия '+v.line+'   /   MCC 250':m.page===11?'ATM2   /   SMS':m.page===10?'Линия '+v.line+'   /   ATM2':m.page===9?'MGU   /   Provisioning':m.page===8?'ATM2   /   SIM':m.page===7?'Диагностика SIM':'Профили и модем',1560,47,403,28,C.soft,'right');
         return;
     }
     if(m.page===5){
@@ -134,7 +134,7 @@ function sources(g,m){
 function draw(g,m){
     g.clear(C.base);
     header(g,m);
-    [summary,compare,sources,details,journal,exportQR,esim,atmProfiles,localization,subscription,registration,incoming][m.page](g,m);
+    [summary,compare,sources,details,journal,exportQR,esim,atmProfiles,localization,subscription,registration,incoming,networks][m.page](g,m);
 }
 module.exports={draw,bars,faultPages};
 
@@ -453,42 +453,90 @@ function subscription(g,m){
 }
 
 function registration(g,m){
-    const R=require('./registration'),o=R.analyze(m.v,m.localization,m.rows);
-    const b=o.bmw,rows=b.records,p=(m.profilePage||0)%Math.max(1,rows.length),r=rows[p];
-    const reason=r&&r.reason17F0;
-    const wait=b.state==='reading';
-    outline(g,30,747,'Сейчас   /   '+(o.plmn||'сеть неизвестна'),'MGU');
-    outline(g,797,773,'Память ATM2   /   03178A',r?(p+1)+'/'+rows.length:'BMW');
+    const R=require('./registration'),N=require('./networks'),o=R.analyze(m.v,m.localization,m.rows);
+    const b=o.bmw,rows=b.records,p=(m.profilePage||0)%Math.max(1,rows.length),r=rows[p],d=r&&b.decoded[p];
+    const wait=b.state==='reading',denied=r&&r.reason17F0==='0x08';
+    outline(g,30,747,'Сейчас   /   '+(o.plmn||'сеть неизвестна')+'  '+(N.name(o.plmn)||''),'MGU');
+    outline(g,797,773,'Память ATM2   /   03178A'+(r?'   /   № '+r.record:''),r?(p+1)+'/'+rows.length:'BMW');
     function pair(x,i,k,value,color){
-        const y=182+44*i;
-        text(g,k,x,y,311,26,C.soft);
-        text(g,value,x+693,y,368,27,color||C.white,'right');
+        const y=178+36*i;
+        text(g,k,x,y,252,25,C.soft);
+        text(g,value,x+693,y,431,26,color||C.white,'right');
     }
     for(const [i,k] of ['ps','cs'].entries()){
-        pair(55,i,i?'Голос  /  CS':'Данные  /  PS',o[k]===undefined?'—':o[k]+' · '+M.label(o,k),lineColor(k,o[k]));
+        pair(55,i,i?'Голос  /  CS':'Данные  /  PS',o[k]===undefined?'—':o[k]+' · '+o.liveLabels[k],lineColor(k,o[k]));
     }
-    pair(55,2,'Регистрация IMS','Нет данных MGU',C.muted);
-    pair(55,3,'Код отказа модема','Нет данных MGU',C.muted);
-    pair(55,4,'Кадры с отказом PS',o.psFrames?o.deniedFrames+' из '+o.psFrames:'—');
+    pair(55,2,'Кадры с отказом PS',o.psFrames?o.deniedFrames+' из '+o.psFrames:'—');
+    pair(55,3,'IMS и код модема','Нет данных MGU',C.muted);
+    for(const [i,code] of ['B7F314','610036'].entries()){
+        const hit=(b.faults||[]).find(x=>x.code===code),ok=!wait&&b.state!=='cancelled'&&((m.localization||{}).info||{}).state==='ok';
+        pair(55,4+i,'Память  /  '+code,hit?hit.label:ok?'Нет по фильтру':'—',hit?C.warn:C.muted);
+    }
     if(r){
-        pair(822,0,'Запись № '+r.record+'  /  17F0',reason||'—',reason==='0x08'?C.bad:C.cyan);
-        pair(822,1,'Событие',reason?R.reasons[Number(reason)]||'Неизвестный код':'—');
-        pair(822,2,'Область отказа',r.domain==='PS'?'PS · Данные':r.domain==='CS'?'CS · Голос':'—');
-        pair(822,3,'17F5  /  Данные',R.stored(r.ps));
-        pair(822,4,'17F5  /  Голос',R.stored(r.cs));
+        const network=r.plmn?[r.plmn,r.name].filter(Boolean).join('  ·  '):r.mcc||r.mnc?(r.mcc||'—')+' / '+(r.mnc||'—'):'—';
+        pair(822,0,'Сеть  /  17EE, EF',network);
+        pair(822,1,'Событие  /  17F0',r.reason17F0?r.reason17F0+' · '+d.reason:'—',denied?C.bad:C.cyan);
+        pair(822,2,'Время  /  17F1',r.time17F1?r.time17F1.value.replace('T','  '):'—');
+        pair(822,3,'Радиосеть  /  RSSI',d.radio+'   /   '+d.signal);
+        pair(822,4,'17F5  /  PS, CS',d.ps+'   /   '+d.cs);
+        pair(822,5,'Метка  /  17F6, F7',r.labelConflict?'Конфликт меток':r.domain?d.domain:r.info?d.info:r.task?d.task:'Неизвестно',r.domain?C.cyan:C.warn);
     }else{
         const states={idle:'Нет снимка',reading:'Чтение ATM2…',noMatch:'Нет 03178A по фильтру',
             noSnapshot:'Нет снимка 03178A',noRecords:'Нет записей',format:'Формат неизвестен',
             rejected:'Запрос отклонён',cancelled:'Чтение отменено',timeout:'Время истекло'};
-        text(g,states[b.state]||'Данные недоступны',822,224,710,34,C.white);
-        text(g,wait?'Оставайтесь на экране':'«Снимок» обновит также «Локализацию»',822,310,710,26,C.soft);
+        text(g,(states[b.state]||'Данные недоступны')+(b.nrc?' · NRC '+b.nrc:''),822,224,710,34,C.white);
+        text(g,wait?'Оставайтесь на экране':'«Снимок» обновит также «Сети РФ»',822,310,710,26,C.soft);
     }
-    footer(g,m,r?(reason==='0x08'?'BMW зафиксировал отказ регистрации. Причина модема неизвестна':
+    footer(g,m,r?(denied?'В памяти есть отказ регистрации. Точный код модема неизвестен':
         'Событие из памяти ATM2 могло произойти раньше текущего сеанса'):
         wait?'Дождитесь завершения диагностики':'На стоянке нажмите «Снимок» для чтения памяти ATM2',
-        o.possibleReasons?(rows.length>1?'«Линия» листает записи. ':'')+'B7F314 допускает PS 7, PS 8 или CS 2. Связь с конкретным событием 03178A неизвестна.':
-        (rows.length>1?'«Линия» листает записи. ':'')+'Шкалы MGU и 17F5 различаются. Входящие SMS и журнал DLT через эти интерфейсы недоступны.',
-        reason==='0x08'?C.warn:C.cyan);
+        (rows.length>1?'«Линия» листает записи. ':'')+(o.possibleReasons?'B7F314 допускает PS 7, PS 8 или CS 2. Связь с конкретным событием 03178A неизвестна.':
+        '17F5 может отражать только голосовую связь. Для определения PS или CS нужна метка ATM2.'),
+        denied?C.warn:C.cyan);
+}
+
+function networks(g,m){
+    const a=require('./registration').analyze(m.v,m.localization,m.rows).russia;
+    const count=a.networks.length,pages=Math.max(1,Math.ceil(count/5)),p=(m.profilePage||0)%pages;
+    const columns=[['Сеть  /  PLMN',54,302],['Отказ PS / всего',378,235],['PS в сети',642,150],
+        ['Отказ CS / всего',820,226],['Только SOS',1073,166],['ATM2  ·  PS / CS / ?',1261,284]];
+    g.roundRect(30,80,1540,302,18,C.panel);
+    function cell(i,y,s,c,z){
+        const col=columns[i],right=i>0;
+        text(g,s,col[1]+(right?col[2]:0),y,col[2],z,c,right?'right':'left');
+    }
+    columns.forEach((col,i)=>cell(i,120,col[0],C.cyan,25));
+    g.fillRect(54,136,1490,2,C.line);
+    a.networks.slice(5*p,5*p+5).forEach((row,i)=>{
+        const t=row.live,s=row.stored,y=175+i*47,current=row.plmn===m.v.code;
+        if(i%2||current)g.roundRect(37,y-32,1526,44,7,current?'#193754':C.stripe);
+        if(current)g.roundRect(37,y-32,5,44,2,C.cyan);
+        cell(0,y,row.plmn+'   '+(row.name||''),current?C.cyan:C.white,28);
+        for(const [j,k] of ['ps','cs'].entries()){
+            const n=t[k+'Known'],bad=t[k+'Denied'];
+            cell(1+j*2,y,n?bad+' / '+n:'—',bad?C.bad:n?C.white:C.muted,28);
+        }
+        cell(2,y,t.psKnown?t.psRegistered:'—',t.psRegistered?C.good:C.muted,28);
+        cell(4,y,t.csKnown?t.csSos:'—',t.csSos?C.warn:C.muted,28);
+        cell(5,y,s.knownReasons?[s.ps,s.cs,s.unknown].join('  /  '):'—',s.ps+s.cs+s.unknown?C.warn:C.muted,28);
+    });
+    const current=a.networks.find(row=>row.plmn===m.v.code);
+    if(current&&current.live.frames&&count<5){
+        const t=current.live;
+        const signal=t.minSignal===undefined?'—':(t.minSignal===t.maxSignal?t.minSignal:t.minSignal+'–'+t.maxSignal)+' / 31';
+        g.fillRect(54,316,1490,2,C.line);
+        text(g,current.plmn+'    ·    '+(t.radio.join(', ')||'—')+'    ·    Сигнал '+signal,54,358,945,26,C.soft);
+        text(g,'Домашняя сеть   '+(a.home||'—'),1545,358,495,26,C.soft,'right');
+    }
+    if(!count){
+        text(g,'Нет записей о сетях с MCC 250',54,228,1450,35,C.white);
+        text(g,'Оставьте приложение открытым для записи показаний выбранной линии.',54,291,1450,28,C.soft);
+    }
+    const label=a.memory==='reading'?'Чтение ATM2…':a.memory==='idle'?'«Снимок» прочитает память ATM2':
+        a.memory==='ok'?'ATM2 · отказы без кода сети — '+a.unassigned:
+        a.memory==='noMatch'||a.memory==='noRecords'?'Нет записей 03178A по фильтру':'Нет данных 03178A. См. «Регистрация»';
+    footer(g,m,(pages>1?'«Линия» '+(p+1)+'/'+pages+'   ·   ':'')+label,
+        'Один отказ может повторяться в нескольких кадрах. Справа — отказы из памяти ATM2. «?» — область неизвестна.',C.cyan);
 }
 
 function incoming(g,m){

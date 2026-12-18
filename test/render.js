@@ -105,3 +105,11 @@ view.profilePage=1;view.rows=[partial];png('reg',view);
 
 view.page=11;view.profilePage=0;view.inbox={mguTrace:{state:'idle'}};png('sms',view);
 view.inbox.mguTrace={state:'ok',code:4};png('sms-status',view);
+
+view.v={line:1,code:'25002',home:'232003',ps:3,cs:10};
+view.rows=['25001','25002','25002','25011','25020','25099'].map((code,i)=>({...view.v,code,ps:i===3?4:3,cs:i===3?4:i===4?3:10}));
+view.localization={state:'ok',info:{state:'ok',matches:[{code:'610036',status:8}]},network:{state:'ok',records:[
+    {record:1,cdReason:8,ps:4,cs:7,domain:'PS',info:'PS',mcc:250,mnc:1,tech:3,rssiRaw:16,eventTime:{value:'2026-12-18T10:22',encoding:'text'}},
+    {record:2,cdReason:8,mcc:250,mnc:2},{record:3,cdReason:8,domain:'CS',mcc:250,mnc:20}]}};
+view.page=12;png('networks',view);
+view.page=10;png('reg-details',view);

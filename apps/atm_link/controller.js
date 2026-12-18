@@ -97,14 +97,20 @@ function start(ctx) {
         if(page===11&&k==='LINE'){
             show('Пока нет записей SMS для просмотра');render(true);return;
         }
+        if(page===12&&k==='LINE'){
+            const n=require('./registration').analyze(v,batch.result,journal.rows).russia.networks.length;
+            if(n>5)profilePage=(profilePage+1)%Math.ceil(n/5);
+            else show('«Линия» листает список, если сетей больше пяти');
+            render(true);return;
+        }
         if(page===10&&k==='LINE'){
             const n=((batch.result.network||{}).records||[]).length;
             if(n>1)profilePage=(profilePage+1)%n;
             else show('Нет других записей 03178A');
             render(true);return;
         }
-        if((page===7||page===8||page===10)&&k==='SAVE'){
-            if(page===10)profilePage=0;
+        if((page===7||page===8||page===10||page===12)&&k==='SAVE'){
+            if(page===10||page===12)profilePage=0;
             if(!(page===7?reader:batch).start())show('Между запросами нужно подождать 10 секунд');
             render(true);return;
         }
@@ -122,7 +128,7 @@ function start(ctx) {
         }
         if(k==='PAGE'){
             if(page===5){stopShare();page=0;}
-            else {if(page===7)reader.cancel();if(page===8||page===10)batch.cancel();if(page===9)probe.cancel();if(page===11)inbox.cancel();page=page===4?6:page===11?0:page+1;}
+            else {if(page===7)reader.cancel();if(page===8||page===10||page===12)batch.cancel();if(page===9)probe.cancel();if(page===11)inbox.cancel();page=page===4?6:page===12?0:page+1;}
             profilePage=0;
         }else if(page===5){
             if(k==='SAVE'){freeze(v,now);}

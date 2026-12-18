@@ -34,7 +34,7 @@ assert.deepStrictEqual(read('dtc','5902ffb7f31408abcdef0c').matches,[]);
 assert.deepStrictEqual(read('info','591701ffb7f3140803178a08').matches,[{code:'B7F314',status:8}]);
 const network=Buffer.concat([b('590403178a090106170000000117f00817f54217f6'),Buffer.from('Paket Switch'.padEnd(20,'\0')),
     b('17f7'),Buffer.from(privateId),b('17f1'),Buffer.from('0000000000'),b('020117f00c')]);
-assert.deepStrictEqual(read('network',network).records,[{record:1,cdReason:8,ps:2,cs:4,domain:'PS'},{record:2,cdReason:12}]);
+assert.deepStrictEqual(read('network',network).records,[{record:1,cdReason:8,ps:2,cs:4,info:'PS',domain:'PS'},{record:2,cdReason:12}]);
 assert.strictEqual(read('sua',network),null);
 assert.strictEqual(read('network','590403178a090101000017f008').state,'format');
 assert.strictEqual(read('network',network.slice(0,-1)).state,'format');
@@ -113,9 +113,12 @@ async function controllerTest(){
         assert.strictEqual(ctrl.state().inbox.mguTrace.state,'idle');
         buttons.SAVE();buttons.QR();assert(!exported);await sleep(50);
         assert.strictEqual(ctrl.state().inbox.mguTrace.state,'noInterface');
+        buttons.PAGE();assert.strictEqual(ctrl.state().page,12);
+        buttons.LINE();assert.strictEqual(ctrl.state().profilePage,0);
         buttons.QR();assert.strictEqual(ctrl.state().page,5);
         assert.strictEqual(exported.inbox.live.state,'notExposed');
         assert.strictEqual(exported.inbox.mguTrace.state,'noInterface');
+        assert.strictEqual(exported.registration.russia.unassigned,1);
         assert.strictEqual(exported.registration.bmw.records[0].reason17F0,'0x08');
         assert.strictEqual(exported.registration.rejectCause.state,'notExposed');
         assert.deepStrictEqual(exported.subscription.mccs,['250','262']);
