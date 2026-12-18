@@ -37,13 +37,58 @@ function start(ctx) {
     function stopShare(){
         share.close();report=null;qr=null;qrValue='';
     }
-    function freeze(v,now){
+    function freeze(v,now,collection){
         stopShare();sample(now);journal.flush(now,true);
-        report=J.report(v,saved,journal.rows,now,reader.result,batch.result,probe.result,inbox.summary());share.open(report);
+        report=J.report(v,saved,journal.rows,now,reader.result,batch.result,probe.result,inbox.summary());
+        if(collection)report.collection=collection;
+        share.open(report);
     }
     let saved=readSaved(file),chosen=0,profilePage=0,page=0,visible=false,init=false;
     let pending='',deadline=0,note='',noteUntil=0,dirty=true,lastRender=0,beat=null,poll=null;
     function show(s){note=s;noteUntil=Date.now()+5500;dirty=true;}
+    // Use the existing foreground heartbeat. One reader owns the transport at
+    // a time. Never start a second request from a completion callback.
+    const checks=[reader,batch,probe,inbox],keys=['network','d26e','localization','subscription','mguTrace'];
+    let run=null;
+    function busy(){return checks.some(c=>c.job||c.running);}
+    function advance(now){
+        if(!run||busy())return;
+        const s=run;
+        if(!s.step){
+            const v=model.view(now,chosen,health);
+            const ready=v.code&&v.home&&M.ok(v.ps)&&M.ok(v.cs);
+            if(!ready&&now>=s.start&&now-s.start<8000)return;
+            s.line=v.line;
+            s.results.network=ready?'ok':'partial';
+            s.step=1;
+        }
+        if(s.started){
+            const c=checks[s.step-1];
+            s.results[keys[s.step]]=(c===inbox?c.trace:c.result).state;
+            s.step++;s.started=false;
+        }
+        if(s.step===2&&s.results.d26e==='occupied'){
+            batch.result={state:'occupied'};s.results.localization='occupied';s.step++;
+        }
+        if(s.step===keys.length){
+            const v=model.view(now,s.line,health);
+            if(!v.code||!v.home||!M.ok(v.ps)||!M.ok(v.cs))s.results.network='partial';
+            const ok=keys.filter(k=>s.results[k]==='ok').length;
+            run=null;page=5;profilePage=0;dirty=true;
+            freeze(v,now,{mode:'automatic',startedAt:s.start,finishedAt:now,line:s.line,
+                state:ok===keys.length?'ok':'partial',ok,total:keys.length,steps:s.results});
+            return;
+        }
+        const c=checks[s.step-1];
+        const delay=c.last!==null&&now>=c.last?Math.max(0,c.last+10000-now):0;
+        s.wait=Math.ceil(delay/1000);dirty=true;
+        if(delay)return;
+        s.started=c===probe?probe.start(subs.Provisioning1,model.view(now,1),reader.result,batch.result,journal.rows):c.start();
+    }
+    function cancelRun(){
+        run=null;
+        checks.forEach(c=>c.cancel());
+    }
     function state(){
         const now=Date.now();
         if(page===5&&report&&share.url){
@@ -53,7 +98,7 @@ function start(ctx) {
                 qrValue=value;
             }
         }
-        return {v:model.view(now,chosen,health),page:page,profilePage:profilePage,d26e:reader.result,localization:batch.result,subscription:probe.result,inbox:inbox.summary(),rows:journal.rows,failed:journal.failed,
+        return {v:model.view(now,run&&run.line||chosen,health),collection:run,page:page,profilePage:profilePage,d26e:reader.result,localization:batch.result,subscription:probe.result,inbox:inbox.summary(),rows:journal.rows,failed:journal.failed,
             transfer:{qr:share.url?qr:null,report:report,status:share.status,downloads:share.downloads,
                left:Math.max(0,Math.ceil((share.expires-now)/1000))},saved:saved,chosen:chosen,health:health,note:now<noteUntil?note:''};
     }
@@ -61,6 +106,7 @@ function start(ctx) {
         if(!visible)return;
         const now=Date.now();
         sample(now);journal.flush(now,false);
+        if(run)advance(now);
         if(page===5){
             if(lastStatus!==share.status||lastCount!==share.downloads)dirty=true;
             lastStatus=share.status;lastCount=share.downloads;
@@ -79,6 +125,17 @@ function start(ctx) {
         const now=Date.now(),v=model.view(now,chosen,health);
         const confirm=pending===k&&now<deadline;
         pending='';note='';noteUntil=0;
+        if(run){
+            if(k==='PAGE'){cancelRun();show('Сбор отменён');}
+            render(true);return;
+        }
+        if(k==='REPORT'){
+            if(busy()){show('Дождитесь текущей проверки');render(true);return;}
+            stopShare();page=0;profilePage=0;
+            checks.forEach(c=>c.reset());
+            run={start:now,step:0,results:{}};
+            refresh();render(true);return;
+        }
         if(page===11&&k==='SAVE'){
             if(!inbox.start())show('Между запросами нужно подождать 10 секунд');
             render(true);return;
@@ -117,12 +174,15 @@ function start(ctx) {
         if(page>=7&&k==='REMOVE'){
             show('Для удаления снимка откройте «Сравнение»');render(true);return;
         }
-        if(k==='QR'&&(reader.job||batch.running||probe.job||inbox.job)){
+        if(k==='QR'&&busy()){
             show('Дождитесь завершения проверки');render(true);return;
         }
         if(k==='QR'){
             if(page===5&&(share.status==='ready'||share.status==='starting')){
                 stopShare();page=0;
+            }else if(page===5&&report&&report.collection){
+                // Retry a failed Wi-Fi transfer with the same diagnostic results.
+                qr=null;qrValue='';share.open(report);
             }else{page=5;freeze(v,now);}
             render(true);return;
         }
@@ -220,6 +280,7 @@ function start(ctx) {
     function toggle(on){
         if(visible===on)return;
         if(!on){
+            if(run)cancelRun();
             sample(Date.now());journal.flush(Date.now(),true);
             stopShare();reader.reset();batch.reset();probe.reset();inbox.reset();if(page===5)page=0;
         }
@@ -235,7 +296,7 @@ function start(ctx) {
             Object.keys(subs).forEach(k=>{if(subs[k].invalidate)subs[k].invalidate();});
         }
     }
-    ['PAGE','QR','LINE','SAVE','REMOVE'].forEach(k=>ui.onClick(k,()=>click(k)));
+    ['PAGE','REPORT','QR','LINE','SAVE','REMOVE'].forEach(k=>ui.onClick(k,()=>click(k)));
     ui.onVisible((name,on)=>{if(name==='MAIN')toggle(!!on);});
     if(ctx.onLayout)ctx.onLayout(()=>render(true));
     if(ui.isVisible('MAIN'))toggle(true);

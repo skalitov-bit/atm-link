@@ -113,3 +113,9 @@ view.localization={state:'ok',info:{state:'ok',matches:[{code:'610036',status:8}
     {record:2,cdReason:8,mcc:250,mnc:2},{record:3,cdReason:8,domain:'CS',mcc:250,mnc:20}]}};
 view.page=12;png('networks',view);
 view.page=10;png('reg-details',view);
+
+view.page=0;view.collection={step:2,results:{network:'ok',d26e:'noInterface'}};
+png('collect',view);
+delete view.collection;
+report.collection={mode:'automatic',state:'partial',ok:4,total:5};
+view.page=5;checkQR('auto-qr','http://192.0.2.1:8472/r/00000000000000000000000000000000/');

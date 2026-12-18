@@ -133,6 +133,7 @@ function sources(g,m){
 }
 function draw(g,m){
     g.clear(C.base);
+    if(m.collection){progress(g,m);return;}
     header(g,m);
     [summary,compare,sources,details,journal,exportQR,esim,atmProfiles,localization,subscription,registration,incoming,networks][m.page](g,m);
 }
@@ -179,6 +180,27 @@ function journal(g,m){
     footer(g,m,m.failed?'Не удалось записать журнал на MGU':m.rows.length+' / 120 записей     /     Кодов сетей при PS = 3     '+nets,
         'Новые сверху. Весь журнал доступен через QR по Wi-Fi. Два нажатия «Удалить» очистят только журнал.',m.failed?C.warn:C.cyan);
 }
+function progress(g,m){
+    const s=m.collection;
+    const steps=[['network','Сеть и eSIM'],['d26e','Профили ATM2  /  D26E'],
+        ['localization','Локализация, регистрация и ошибки ATM2'],
+        ['subscription','Настройки подписки SIM'],['mguTrace','Статус трассировки MGU']];
+    bars(g,30,51,32,5,C.cyan,C.line);
+    text(g,'Полный отчёт',87,50,680,36,C.white);
+    text(g,'Шаг '+(s.step+1)+' из 5',1550,50,530,32,C.cyan,'right');
+    steps.forEach(([key,title],i)=>{
+        const y=85+i*62,active=i===s.step,done=i<s.step,ok=s.results[key]==='ok';
+        const color=active?C.cyan:done?(ok?C.good:C.warn):C.muted;
+        g.roundRect(30,y,1540,54,10,active?'#193754':C.panel);
+        if(active)g.roundRect(30,y,6,54,3,C.cyan);
+        text(g,i+1,60,y+37,55,28,color);
+        text(g,title,132,y+37,950,29,active||done?C.white:C.soft);
+        const status=active?(s.wait?'Пауза  '+s.wait+' с':'Чтение…'):done?(ok?'Готово':'Неполные данные'):'Ожидание';
+        text(g,status,1540,y+37,420,28,color,'right');
+    });
+    footer(g,m,'QR появится после завершения проверок',
+        'Оставьте приложение открытым. «Экран» отменит сбор. Сохранённый снимок останется на месте.',C.cyan);
+}
 function exportQR(g,m){
     const t=m.transfer,q=t.qr,s=t.status;
     if(!q){
@@ -210,14 +232,15 @@ function exportQR(g,m){
             g.fillRect(x+start*n,y+j*n,(i-start)*n,n,'#000000');
         }
     }
-    text(g,'Полный отчёт по Wi-Fi',546,133,984,47,C.white);
+    const auto=t.report.collection;
+    text(g,auto?'Отчёт по Wi-Fi   ·   Полных ответов '+auto.ok+' из '+auto.total:'Полный отчёт по Wi-Fi',546,133,984,47,auto&&auto.state==='partial'?C.warn:C.white);
     text(g,'1. Подключите телефон к Wi-Fi автомобиля.',546,185,995,30,C.soft);
     text(g,'2. Сканируйте код и нажмите «Скачать полный отчёт JSON».',546,232,995,30,C.soft);
     g.roundRect(544,257,1000,90,16,C.panel);
     text(g,'Записей в журнале   '+t.report.history.length+'     /     Скачано   '+t.downloads,568,314,950,32,C.cyan);
     text(g,'Ссылка действует ещё '+Math.ceil(t.left/60)+' мин.    «QR» закроет доступ.',546,398,990,32,C.good);
     text(g,'Оставьте экран открытым до завершения загрузки.',546,444,995,27,C.soft);
-    text(g,'В файле есть время и коды сетей. «Снимок» создаст новую ссылку.',546,485,995,25,C.muted);
+    text(g,auto&&auto.state==='partial'?'Часть данных недоступна. Результат каждого шага есть в JSON.':'В файле есть время и коды сетей. «Снимок» создаст новую ссылку.',546,485,995,25,C.muted);
 }
 
 function esim(g,m){

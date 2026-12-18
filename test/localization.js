@@ -73,26 +73,74 @@ async function run(t){
     assert(!t.batch.running);assert(!t.batch.start());
     return t.batch.result;
 }
-async function controllerTest(){
+async function controllerTest(auto){
     const base=path.resolve('dist/atm_link/source/javascript');
     const {Canvas}=require('../kit/runtime/canvas');
     const {Share}=require(path.join(base,'share'));
     const original=Share.prototype.open,buttons={};
     const temp=fs.mkdtempSync(path.join(require('os').tmpdir(),'atm-link-flow-'));
-    let show,exported;
+    let show,exported,opens=0;
     const t=transport((q,rx)=>{
+        if(auto==='occupied')return {TasuErrorEnum:'EXCLUSIVE_MODE_ACTIVE'};
         if(q==='22d26e')rx(frame(Buffer.concat([b('62d26e310004'),Buffer.from(privateId+'\x00310170987654321\x00')])));
         else rx(frame(responses[q]));
     });
-    const ctx={signals:Object.assign({},t.adapter,{watch:async iface=>iface.endsWith('.Provisioning')?{
+    const ctx={signals:Object.assign({},t.adapter,{watch:async (iface,instance,cb)=>{
+        if(auto&&iface.endsWith('.Telephone')&&Number(instance)===1){
+            cb.nadInfo({nadInfoStructure:{smcc:'232',smnc:'003'}});
+            cb.registerState({circuitSwitchedNetworkRegisterState:10,packetSwitchedNetworkRegisterState:3});
+            cb.signalQuality({netCode:'25002',receivedSignalStrength:17});
+        }
+        if(auto==='ok'&&iface.endsWith('.DiagSysInfraLogTrace'))return {
+            available:true,traceStatus:async handleOut=>({handleOut,AppErrorType:'DF_OK',STAT_INTERNAL_TRACE:4})};
+        return iface.endsWith('.Provisioning')?{
             available:true,readSubscription:async(i,scalar)=>({errorInfo:0,value:scalar?'250,262':['250,262','5','15','0','']})
-        }:{}}),log:{warn(msg){throw Error(msg);}},
+        }:{};}}),log:{warn(msg){throw Error(msg);}},
         dataDir:temp,canvas:(w,h)=>new Canvas(w,h),ui:{onClick(k,fn){buttons[k]=fn;},
         onVisible(fn){show=on=>fn('MAIN',on);},isVisible:()=>false,image:()=>{}}};
-    Share.prototype.open=function(report){exported=report;};
+    Share.prototype.open=function(report){opens++;exported=report;this.status='wifi';};
     try{
         const ctrl=require(path.join(base,'controller')).start(ctx);
         show(true);
+        if(auto){
+            await sleep(20);
+            buttons.REPORT();buttons.QR();buttons.REPORT();buttons.SAVE();
+            assert(ctrl.state().collection);assert(!exported);
+            if(auto==='cancel'){
+                buttons.PAGE();assert(!ctrl.state().collection);
+                buttons.REPORT();assert(ctrl.state().collection);
+                assert(ctrl.state().collection.wait>0);
+                show(false);await sleep(550);
+                assert(!ctrl.state().collection);assert.strictEqual(opens,0);
+                return;
+            }
+            for(let i=0;!exported&&i<200;i++)await sleep(50);
+            assert(exported);assert.strictEqual(ctrl.state().page,5);
+            assert.strictEqual(opens,1);
+            assert.strictEqual(exported.current.home,'232003');
+            assert.strictEqual(exported.current.code,'25002');
+            assert.strictEqual(exported.collection.steps.subscription,'ok');
+            assert.strictEqual(exported.collection.total,5);
+            assert.strictEqual(exported.saved,null);
+            assert(!JSON.stringify(exported).includes(privateId));
+            if(auto==='ok'){
+                assert.strictEqual(exported.collection.state,'ok');
+                assert.strictEqual(exported.collection.ok,5);
+                assert.strictEqual(exported.registration.bmw.records[0].reason17F0,'0x08');
+                assert.strictEqual(exported.inbox.mguTrace.code,4);
+                assert.strictEqual(exported.subscription.context.download,3);
+                assert.deepStrictEqual(t.sent,['22d26e',...Object.keys(responses)]);
+            }else{
+                assert.strictEqual(exported.collection.state,'partial');
+                assert.strictEqual(exported.collection.steps.localization,'occupied');
+                assert.strictEqual(exported.collection.steps.mguTrace,'noInterface');
+                assert.deepStrictEqual(t.sent,['22d26e']);
+            }
+            const frozen=exported;
+            buttons.QR();assert.strictEqual(exported,frozen);assert.strictEqual(opens,2);
+            buttons.PAGE();assert.strictEqual(ctrl.state().page,0);
+            return;
+        }
         for(let i=0;i<6;i++)buttons.PAGE();
         assert.strictEqual(ctrl.state().page,7);assert.strictEqual(t.sent.length,0);
         buttons.SAVE();
@@ -162,6 +210,8 @@ async function test(){
     cancel.batch.start();await sleep(80);cancel.batch.cancel();await sleep(400);
     assert.strictEqual(cancel.sent.length,1);assert.strictEqual(cancel.batch.result.state,'cancelled');
     await controllerTest();
+    for(const mode of ['ok','occupied','cancel'])await controllerTest(mode);
+    console.log('One-button report: serial reads, QR retry, cancellation, cooldown, partial results OK');
     console.log('Localization: fixed reads, filters, snapshots, timeouts, partial results, privacy and cancellation OK');
 }
 test().catch(e=>{console.error(e);process.exitCode=1;});

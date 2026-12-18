@@ -100,6 +100,7 @@ async function live(){
     await hu.ui.open('MAIN');await wait(90);eq(hu.subs[phone].length,2);
     await click('SAVE');check(!fs.existsSync(savePath));
     await hu.ui.close('MAIN');
+    await hu.ui.open('MAIN');await click('REPORT');await click('PAGE');await hu.ui.close('MAIN');
     eq(alerts,[]);check(frame>=11);
     console.log('ID7 kit emulator OK, software frames:',frame,'checks:',n);
     check(JSON.parse(fs.readFileSync(history,'utf8')).some(r=>r.ps===3));

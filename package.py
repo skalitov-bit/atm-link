@@ -127,7 +127,7 @@ toolData=buf.getvalue()
 verify_tool(root/'dist'/toolName)
 desc.update(author='skalitov-bit',highest=ver,texts={'ru':{'title':'ATM Link','description':spec['description']}},
     requires={component['id']:component['version']})
-desc['description']='Russian mobile network comparison, ATM2 network fault details and SIM diagnostics. Scan a single QR to download the full JSON over the car hotspot.'
+desc['description']='One-button report, Russian network comparison, ATM2 fault details and SIM diagnostics. Scan a single QR to download the full JSON over the car hotspot.'
 tool={k:component[k] for k in ('id','title','kind','description','version','mguHmi','uninstallable','requires')}
 tool.update(author='skalitov-bit',highest=tool['version'],
     texts={'ru':{'title':tool['title'],'description':'Передача полного отчёта ATM Link по QR через точку доступа автомобиля.'}},
