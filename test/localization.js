@@ -58,7 +58,7 @@ function transport(handler){
                 assert.strictEqual(args.sourceAddress,242);assert.strictEqual(args.targetAddress,97);
                 assert.strictEqual(args.subroutineID,0);assert.strictEqual(args.udsDataLength,args.udsData.length);
                 const q=args.serviceID.toString(16)+args.udsData.toString('hex');
-                sent.push(q);assert(responses[q]||q==='22d26e');
+                sent.push(q);assert(responses[q]||['22d26e','22d0d3','22d0ce'].includes(q));
                 return handler(q,rx);
             }};
     }}};
@@ -80,13 +80,17 @@ async function controllerTest(auto){
     const original=Share.prototype.open,buttons={};
     const temp=fs.mkdtempSync(path.join(require('os').tmpdir(),'atm-link-flow-'));
     let show,exported,opens=0;
+    const testID='20210120-0900-9999-9999-00007';
+    const prefix=Buffer.from('TESTCAR1234567890'+testID);
     const t=transport((q,rx)=>{
         if(auto==='occupied')return {TasuErrorEnum:'EXCLUSIVE_MODE_ACTIVE'};
         if(q==='22d26e')rx(frame(Buffer.concat([b('62d26e310004'),Buffer.from(privateId+'\x00310170987654321\x00')])));
+        else if(q==='22d0d3')rx(frame(Buffer.concat([b('62d0d3'),prefix,b('02')])));
+        else if(q==='22d0ce')rx(frame(Buffer.concat([b('62d0ce'),prefix,Buffer.from('232003ATM02\0A\0B\0C\0'+privateId+'\0\0\0\0'),b('ff')])));
         else rx(frame(responses[q]));
     });
     const ctx={signals:Object.assign({},t.adapter,{provisioningChannel:async emit=>({
-        formats:{},close(){},meta:async()=>null,filter:async names=>{
+        formats:{},close(){},meta:async k=>k==='otaID'?testID:{ecu:'MGU',currentProvId:testID,vin:privateId},filter:async names=>{
             if(auto==='ok')for(const name of names)emit('json',name,'{"enabled":true}');
         },query:async()=>({errorInfo:1})
     }),watch:async (iface,instance,cb)=>{
@@ -98,7 +102,7 @@ async function controllerTest(auto){
         if(auto==='ok'&&iface.endsWith('.DiagSysInfraLogTrace'))return {
             available:true,traceStatus:async handleOut=>({handleOut,AppErrorType:'DF_OK',STAT_INTERNAL_TRACE:4})};
         return iface.endsWith('.Provisioning')?{
-            available:true,readSubscription:async(i,scalar)=>({errorInfo:0,value:scalar?'250,262':['250,262','5','15','0','']})
+            available:true,readProvisioningMeta:async key=>key==='otaID'?testID:{ecu:'MGU',currentProvId:testID},readSubscription:async(i,scalar)=>({errorInfo:0,value:scalar?'250,262':['250,262','5','15','0','']})
         }:{};}}),log:{warn(msg){throw Error(msg);}},
         dataDir:temp,canvas:(w,h)=>new Canvas(w,h),ui:{onClick(k,fn){buttons[k]=fn;},
         onVisible(fn){show=on=>fn('MAIN',on);},isVisible:()=>false,image:()=>{}}};
@@ -124,14 +128,14 @@ async function controllerTest(auto){
             assert.strictEqual(exported.current.home,'232003');
             assert.strictEqual(exported.current.code,'25002');
             assert.strictEqual(exported.collection.steps.subscription,'ok');
-            assert.strictEqual(exported.collection.total,6);
+            assert.strictEqual(exported.collection.total,7);
             assert.strictEqual(exported.ntrm.cause,'unknown');
             assert.strictEqual(exported.ntrm.subscribed,false);
             assert.strictEqual(exported.saved,null);
             assert(!JSON.stringify(exported).includes(privateId));
             if(auto==='ok'){
                 assert.strictEqual(exported.collection.state,'ok');
-                assert.strictEqual(exported.collection.ok,6);
+                assert.strictEqual(exported.collection.ok,7);
                 assert.strictEqual(exported.provisioning.knownReceived,43);
                 assert.strictEqual(exported.collection.steps.provisioning,'ok');
                 assert.strictEqual(exported.registration.b7f314.modemCause,'notExposed');
@@ -139,7 +143,10 @@ async function controllerTest(auto){
                 assert.strictEqual(exported.registration.bmw.records[0].reason17F0,'0x08');
                 assert.strictEqual(exported.inbox.mguTrace.code,4);
                 assert.strictEqual(exported.subscription.context.download,3);
-                assert.deepStrictEqual(t.sent,['22d26e',...Object.keys(responses)]);
+                assert.deepStrictEqual(t.sent,['22d26e',...Object.keys(responses),'22d0d3','22d0ce']);
+                assert.strictEqual(exported.atmProvisioning.comparison.current,'sameField');
+                assert.strictEqual(exported.atmProvisioning.d0ce.dasIdMatch.index,7);
+                assert.strictEqual(exported.atmProvisioning.mgu.ecu,'MGU');
             }else{
                 assert.strictEqual(exported.collection.state,'partial');
                 assert.strictEqual(exported.collection.steps.localization,'occupied');
@@ -178,7 +185,12 @@ async function controllerTest(auto){
         await sleep(50);assert.strictEqual(ctrl.state().ntrm.catalog.state,'unavailable');
         buttons.SAVE();await sleep(50);assert.strictEqual(ctrl.state().inbox.mguTrace.state,'noInterface');
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,0);
+        buttons.PAGE();assert.strictEqual(ctrl.state().page,15);
+        buttons.SAVE();buttons.QR();assert(!exported);
+        for(let i=0;i<100&&ctrl.state().atmProvisioning.state==='reading';i++)await sleep(20);
+        assert.strictEqual(ctrl.state().atmProvisioning.comparison.current,'sameField');
         buttons.QR();assert.strictEqual(ctrl.state().page,5);
+        assert.strictEqual(exported.atmProvisioning.mgu.ecu,'MGU');
         assert.strictEqual(exported.inbox.live.state,'notExposed');
         assert.strictEqual(exported.inbox.mguTrace.state,'noInterface');
         assert.strictEqual(exported.ntrm.direct,'unverified');
@@ -190,7 +202,7 @@ async function controllerTest(auto){
         assert.strictEqual(exported.subscription.context.download,3);
         assert.strictEqual(exported.localization.download.targetMcc,'250');
         assert.strictEqual(exported.d26e.slots[0].status,4);
-        assert(!JSON.stringify(exported).includes(privateId));assert.strictEqual(t.sent.length,8);
+        assert(!JSON.stringify(exported).includes(privateId));assert.deepStrictEqual(t.sent,['22d26e',...Object.keys(responses),'22d0d3','22d0ce']);
         show(false);
         assert.strictEqual(ctrl.state().localization.state,'idle');
         assert.strictEqual(ctrl.state().subscription.state,'idle');

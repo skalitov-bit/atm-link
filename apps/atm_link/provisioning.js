@@ -12,15 +12,16 @@ const sections=Object.freeze([
     'firewall','dns','Firewall_Log'
 ]);
 const formats=['xml','json','map','query'];
-function identifier(v){
-    if(typeof v!=='string')return;
-    if(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(v))return v;
-}
+const {identifier}=require('./atm-provisioning');
 function collectMeta(meta,k,v){
     if(v&&typeof v==='object'&&Object.prototype.hasOwnProperty.call(v,'value'))v=v.value;
     if(k==='otaID')meta.otaID=identifier(v);
     else if(v&&typeof v==='object'){
         meta.currentProvId=identifier(v.currentProvId);
+        if(typeof v.ecu==='string'){
+            const ecu=v.ecu.replace(/[\0 ]+$/g,'').trim();
+            if(/^[a-zA-Z][a-zA-Z0-9_.-]{0,11}$/.test(ecu))meta.ecu=ecu;
+        }
         if(/^\d{3}$/.test(String(v.smcc)))meta.smcc=String(v.smcc);
         if(/^\d{2,3}$/.test(String(v.smnc)))meta.smnc=String(v.smnc);
     }
@@ -174,4 +175,4 @@ class Collector{
         return true;
     }
 }
-module.exports={sections,Collector};
+module.exports={sections,Collector,collectMeta};

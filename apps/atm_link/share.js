@@ -3,11 +3,11 @@
 const hotspot=require('./share-network');
 function page(count,p,hasZip){
     const summary=p?'<p>Provisioning · '+p.knownReceived+' из '+p.known+' известных разделов. Разделов с открытыми значениями — '+p.usable+'. Скрыто полей — '+p.redacted+'.</p>'+
-        (hasZip?'<a download href="report.zip">Скачать отчёт ZIP</a><p>Диагностика, XML, JSON и статус запросов. Это отфильтрованные данные MGU. Исходного файла OTA в архиве нет.</p>':'<p>Ошибка создания ZIP. Диагностика доступна отдельно.</p>'):'';
+        (hasZip?'<a download href="report.zip">Скачать отчёт ZIP</a><p>Сравнение ID ATM2 и MGU находится в atm-provisioning.json. XML и JSON разделов получены через MGU. Исходных файлов OTA и DAS блока ATM2 в архиве нет.</p>':'<p>Ошибка создания ZIP. Диагностика доступна отдельно.</p>'):'';
 
     return '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
       '<title>ATM Link · Диагностика</title><style>body{background:#071423;color:white;font:18px/1.5 system-ui;margin:10vh auto;max-width:28em;padding:24px}b{color:#52d9ff}a{display:block;color:#071423;background:#52d9ff;padding:16px;border-radius:12px;text-align:center;text-decoration:none;font-weight:bold}p{color:#bfd1e7}</style>'+
-      '<b>ATM LINK &nbsp; / &nbsp; 1.12.0</b><h1>Отчёт о связи</h1><p>Показания сети и eSIM на момент открытия QR, сохранённый снимок и журнал. Записей в журнале — '+count+'.</p>'+
+      '<b>ATM LINK &nbsp; / &nbsp; 1.13.0</b><h1>Отчёт о связи</h1><p>Показания сети и eSIM на момент открытия QR, сохранённый снимок и журнал. Записей в журнале — '+count+'.</p>'+
       summary+'<a download href="report.json">Скачать диагностику JSON</a><p>В отчёте есть время и коды сетей. Передавайте файл только тем, кому доверяете. Оставьте экран QR открытым до завершения загрузки.</p></html>';
 }
 class Share{
@@ -38,9 +38,11 @@ class Share{
             if(report.provisioning){
                 this.summary=report.provisioning;
                 if(docs)try{
-                    this.archive=require('./archive').zip({'diagnostics.json':this.body,
+                    const files={'diagnostics.json':this.body,
                         'provisioning.xml':docs.xml,'provisioning.json':docs.json,
-                        'provisioning-status.json':JSON.stringify(this.summary,null,2)+'\n'});
+                        'provisioning-status.json':JSON.stringify(this.summary,null,2)+'\n'};
+                    if(report.atmProvisioning)files['atm-provisioning.json']=JSON.stringify(report.atmProvisioning,null,2)+'\n';
+                    this.archive=require('./archive').zip(files);
                 }catch(e){this.archive=null;}
             }
             this.count=report.history.length;this.downloads=0;

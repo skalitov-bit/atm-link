@@ -30,6 +30,7 @@ function start(ctx) {
     const batch=new (require('./localization').Batch)(ctx.signals,()=>{dirty=true;});
     const probe=new (require('./subscription').Probe)(()=>{dirty=true;});
     const provision=new (require('./provisioning').Collector)(ctx.signals,()=>{dirty=true;});
+    const atmProv=new (require('./atm-provisioning').Pair)(ctx.signals,()=>{dirty=true;});
     let report=null,qr=null,qrValue='',lastStatus='',lastCount=0;
     function sample(now){
         const a=model.view(now,1),b=model.view(now,2);
@@ -43,6 +44,7 @@ function start(ctx) {
     function freeze(v,now,collection){
         stopShare(!!collection);sample(now);journal.flush(now,true);
         report=J.report(v,saved,journal.rows,now,reader.result,batch.result,probe.result,inbox.summary(),catalog.summary());
+        if(atmProv.result.comparison)report.atmProvisioning=atmProv.result;
         if(collection){report.collection=collection;report.provisioning=provision.result;}
         share.open(report,provision.docs);
     }
@@ -51,7 +53,7 @@ function start(ctx) {
     function show(s){note=s;noteUntil=Date.now()+5500;dirty=true;}
     // Use the existing foreground heartbeat. One reader owns the transport at
     // a time. Never start a second request from a completion callback.
-    const checks=[reader,batch,probe,inbox,provision],keys=['network','d26e','localization','subscription','mguTrace','provisioning'];
+    const checks=[reader,batch,probe,inbox,provision,atmProv],keys=['network','d26e','localization','subscription','mguTrace','provisioning','atmProvisioning'];
     let run=null;
     function busy(){return checks.some(c=>c.job||c.running);}
     function advance(now){
@@ -75,6 +77,11 @@ function start(ctx) {
         if(s.step===2&&s.results.d26e==='occupied'){
             batch.result={state:'occupied'};s.results.localization='occupied';s.step++;
         }
+        if(s.step===keys.length-1){
+            const blocked=['occupied','timeout','transport','offline','noInterface'];
+            const why=[s.results.d26e].concat(Object.keys(batch.result).map(k=>(batch.result[k]||{}).state)).find(v=>blocked.includes(v));
+            if(why){atmProv.skip(why,provision.result.metadata);s.results.atmProvisioning=why;s.step++;}
+        }
         if(s.step===keys.length){
             if(catalog.job)return;
             const v=model.view(now,s.line,health);
@@ -89,7 +96,7 @@ function start(ctx) {
         const delay=c.last!==null&&now>=c.last?Math.max(0,c.last+10000-now):0;
         s.wait=Math.ceil(delay/1000);dirty=true;
         if(delay)return;
-        s.started=c===probe?probe.start(subs.Provisioning1,model.view(now,1),reader.result,batch.result,journal.rows):c.start();
+        s.started=c===atmProv?atmProv.start(provision.result.metadata):c===probe?probe.start(subs.Provisioning1,model.view(now,1),reader.result,batch.result,journal.rows):c.start();
     }
     function cancelRun(){
         run=null;
@@ -104,7 +111,7 @@ function start(ctx) {
                 qrValue=value;
             }
         }
-        return {v:model.view(now,run&&run.line||chosen,health),collection:run,page:page,profilePage:profilePage,d26e:reader.result,localization:batch.result,subscription:probe.result,inbox:inbox.summary(),ntrm:catalog.summary(),rows:journal.rows,failed:journal.failed,
+        return {v:model.view(now,run&&run.line||chosen,health),collection:run,atmProvisioning:atmProv.result,page:page,profilePage:profilePage,d26e:reader.result,localization:batch.result,subscription:probe.result,inbox:inbox.summary(),ntrm:catalog.summary(),rows:journal.rows,failed:journal.failed,
             transfer:{qr:share.url?qr:null,report:report,status:share.status,downloads:share.downloads,
                left:Math.max(0,Math.ceil((share.expires-now)/1000))},saved:saved,chosen:chosen,health:health,note:now<noteUntil?note:''};
     }
@@ -142,6 +149,13 @@ function start(ctx) {
             catalog.start();
             run={start:now,step:0,results:{}};
             refresh();render(true);return;
+        }
+        if(page===15&&k==='SAVE'){
+            if(!atmProv.start(null,subs.Provisioning1))show('Повторная проверка через 10 секунд');
+            render(true);return;
+        }
+        if(page===15&&k==='LINE'){
+            show('Идентификаторы относятся к блокам автомобиля');render(true);return;
         }
         if((page===11||page===14)&&k==='SAVE'){
             if(page===14)catalog.start();
@@ -202,7 +216,7 @@ function start(ctx) {
         }
         if(k==='PAGE'){
             if(page===5){stopShare();page=0;}
-            else {if(page===7)reader.cancel();if(page===8||page===10||page===12||page===13)batch.cancel();if(page===9)probe.cancel();if(page===11||page===14)inbox.cancel();page=page===4?6:page===14?0:page+1;
+            else {if(page===7)reader.cancel();if(page===8||page===10||page===12||page===13)batch.cancel();if(page===9)probe.cancel();if(page===11||page===14)inbox.cancel();if(page===15)atmProv.cancel();page=page===4?6:page===15?0:page+1;
                 if(page===14)catalog.start();}
             profilePage=0;
         }else if(page===5){
@@ -297,7 +311,7 @@ function start(ctx) {
         if(!on){
             if(run)cancelRun();
             sample(Date.now());journal.flush(Date.now(),true);
-            stopShare();reader.reset();batch.reset();probe.reset();inbox.reset();catalog.cancel();if(page===5)page=0;
+            stopShare();atmProv.reset();reader.reset();batch.reset();probe.reset();inbox.reset();catalog.cancel();if(page===5)page=0;
         }
         visible=on;pending='';note='';model.reset();journal.reset();profilePage=0;
         Object.keys(health).forEach(k=>{if(k.indexOf('#')>=0)delete health[k];});

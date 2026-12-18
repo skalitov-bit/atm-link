@@ -136,7 +136,7 @@ toolData=buf.getvalue()
 verify_tool(root/'dist'/toolName)
 desc.update(author='skalitov-bit',highest=ver,texts={'ru':{'title':'ATM Link','description':spec['description']}},
     requires={component['id']:component['version']})
-desc['description']='Download the full report and filtered XML and JSON Provisioning sections in one ZIP over the car hotspot.'
+desc['description']='Read ATM2 provisioning IDs via D0D3 and D0CE, compare them with MGU and download the diagnostic ZIP over Wi-Fi.'
 tool={k:component[k] for k in ('id','title','kind','description','version','mguHmi','uninstallable','requires')}
 tool.update(author='skalitov-bit',highest=tool['version'],
     texts={'ru':{'title':tool['title'],'description':'Передача полного отчёта ATM Link по QR через точку доступа автомобиля.'}},
@@ -172,7 +172,7 @@ for item in catalog['components']:
 (root/'atm_link.png').write_bytes(icon)
 srcname=folder/('ATM-Link-'+ver+'-src.zip')
 with zipfile.ZipFile(srcname,'w',zipfile.ZIP_DEFLATED) as z:
-    paths=[root/s for s in ('BUILD.md','README.md','icon.js','package.py','verify_tool.py','test/check.js','test/provisioning.js','test/signals.js','test/render.js','test/diagnostics.js','test/transfer.js','test/esim.js','test/d26e.js','test/localization.js','test/subscription.js','test/registration.js','test/dlt.js','test/inbox.js','test/networks.js','test/b7f314.js','B7F314.md','test/ntrm.js','NTRM.md','offline/ATM-Link-DLT.html','preview.png','report.png','diagnostics.png','catalog.json','atm_link.png')]
+    paths=[root/s for s in ('BUILD.md','README.md','icon.js','package.py','verify_tool.py','test/check.js','test/provisioning.js','test/atm-provisioning.js','ATM-Provisioning.md','test/signals.js','test/render.js','test/diagnostics.js','test/transfer.js','test/esim.js','test/d26e.js','test/localization.js','test/subscription.js','test/registration.js','test/dlt.js','test/inbox.js','test/networks.js','test/b7f314.js','B7F314.md','test/ntrm.js','NTRM.md','offline/ATM-Link-DLT.html','preview.png','report.png','diagnostics.png','catalog.json','atm_link.png')]
     for top in [root/'kit',root/'apps',root/'native']:
         paths += [p for p in top.rglob('*') if p.is_file() and '__pycache__' not in p.parts]
     for p in sorted(paths):z.write(p,p.relative_to(root).as_posix())

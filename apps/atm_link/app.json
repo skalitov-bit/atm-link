@@ -1,10 +1,10 @@
 {
   "id": "atm_link",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "title": "ATM Link",
   "loggingId": "ATML",
   "vendor": "custom",
-  "description": "Отчёт по QR с разделами Provisioning в XML и JSON, диагностикой сети, eSIM и ATM2.",
+  "description": "Сравнение ID Provisioning ATM2 и MGU, чтение D0D3 и D0CE и полный отчёт ZIP по QR.",
   "mguHmi": [
     "ID7"
   ],

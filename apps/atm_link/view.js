@@ -37,12 +37,12 @@ function header(g,m){
     bars(g,30,51,32,5,C.cyan,C.line);
     text(g,'ATM LINK',87,50,189,34,C.white);
     g.fillRect(277,19,2,36,C.line);
-    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E','Локализация','Подписка SIM','Регистрация','Входящие SMS','Сети РФ','B7F314','NTRM / REG'][m.page],307,50,305,34,C.white);
-    const pos=m.page===5?14:m.page>5?m.page-1:m.page;
-    for(let i=0;i<15;i++)g.roundRect(614+13*i,32,10,7,3,i===pos?C.cyan:C.line);
+    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E','Локализация','Подписка SIM','Регистрация','Входящие SMS','Сети РФ','B7F314','NTRM / REG','ID Provisioning'][m.page],307,50,305,34,C.white);
+    const pos=m.page===5?15:m.page>5?m.page-1:m.page;
+    for(let i=0;i<16;i++)g.roundRect(614+13*i,32,10,7,3,i===pos?C.cyan:C.line);
     if(m.page>=6){
         text(g,'Только чтение',1120,47,319,28,C.cyan,'right');
-        text(g,m.page===14?'MGU   /   ATM2':m.page===13?'ATM2   /   Память событий':m.page===12?'Линия '+v.line+'   /   MCC 250':m.page===11?'ATM2   /   SMS':m.page===10?'Линия '+v.line+'   /   ATM2':m.page===9?'MGU   /   Provisioning':m.page===8?'ATM2   /   SIM':m.page===7?'Диагностика SIM':'Профили и модем',1560,47,403,28,C.soft,'right');
+        text(g,m.page===15?'ATM2   /   MGU':m.page===14?'MGU   /   ATM2':m.page===13?'ATM2   /   Память событий':m.page===12?'Линия '+v.line+'   /   MCC 250':m.page===11?'ATM2   /   SMS':m.page===10?'Линия '+v.line+'   /   ATM2':m.page===9?'MGU   /   Provisioning':m.page===8?'ATM2   /   SIM':m.page===7?'Диагностика SIM':'Профили и модем',1560,47,403,28,C.soft,'right');
         return;
     }
     if(m.page===5){
@@ -135,7 +135,7 @@ function draw(g,m){
     g.clear(C.base);
     if(m.collection){progress(g,m);return;}
     header(g,m);
-    [summary,compare,sources,details,journal,exportQR,esim,atmProfiles,localization,subscription,registration,incoming,networks,simFault,registrationTrace][m.page](g,m);
+    [summary,compare,sources,details,journal,exportQR,esim,atmProfiles,localization,subscription,registration,incoming,networks,simFault,registrationTrace,atmComparison][m.page](g,m);
 }
 module.exports={draw,bars,faultPages};
 
@@ -185,19 +185,19 @@ function progress(g,m){
     const steps=[['network','Сеть и eSIM'],['d26e','Профили ATM2  /  D26E'],
         ['localization','Локализация, регистрация и ошибки ATM2'],
         ['subscription','Настройки подписки SIM'],['mguTrace','Статус трассировки MGU'],
-        ['provisioning','Provisioning  /  XML и JSON']];
+        ['provisioning','MGU  /  разделы XML и JSON'],['atmProvisioning','ATM2  /  D0D3, D0CE и сравнение ID с MGU']];
     bars(g,30,51,32,5,C.cyan,C.line);
     text(g,'Полный отчёт',87,50,680,36,C.white);
     text(g,s.step===steps.length?'Сверка каталога MGU':'Шаг '+(s.step+1)+' из '+steps.length,1550,50,530,32,C.cyan,'right');
     steps.forEach(([key,title],i)=>{
-        const y=78+i*53,active=i===s.step,done=i<s.step,ok=s.results[key]==='ok';
+        const y=77+i*46,active=i===s.step,done=i<s.step,ok=s.results[key]==='ok';
         const color=active?C.cyan:done?(ok?C.good:C.warn):C.muted;
-        g.roundRect(30,y,1540,47,10,active?'#193754':C.panel);
-        if(active)g.roundRect(30,y,6,47,3,C.cyan);
-        text(g,i+1,60,y+37,55,28,color);
-        text(g,title,132,y+37,950,29,active||done?C.white:C.soft);
+        g.roundRect(30,y,1540,42,10,active?'#193754':C.panel);
+        if(active)g.roundRect(30,y,6,42,3,C.cyan);
+        text(g,i+1,60,y+32,55,27,color);
+        text(g,title,132,y+32,950,28,active||done?C.white:C.soft);
         const status=active?(s.wait?'Пауза  '+s.wait+' с':key==='provisioning'?'Получено  '+(s.received||0):'Чтение…'):done?(ok?'Готово':'Неполные данные'):'Ожидание';
-        text(g,status,1540,y+37,420,28,color,'right');
+        text(g,status,1540,y+32,420,27,color,'right');
     });
     footer(g,m,'QR появится после завершения проверок',
         'Оставьте приложение открытым. «Экран» отменит сбор. Сохранённый снимок останется на месте.',C.cyan);
@@ -239,9 +239,11 @@ function exportQR(g,m){
     const prov=t.report.provisioning;
     text(g,prov?'2. Сканируйте код и нажмите «Скачать отчёт ZIP».':'2. Сканируйте код и скачайте JSON. Для ZIP нажмите «Отчёт».',546,232,995,30,C.soft);
     g.roundRect(544,257,1000,90,16,C.panel);
-    text(g,(prov?'Разделов Provisioning   '+prov.received:'Записей в журнале   '+t.report.history.length)+'     /     Скачано   '+t.downloads,568,314,950,32,C.cyan);
+    text(g,(prov?'Разделов MGU   '+prov.received:'Записей в журнале   '+t.report.history.length)+'     /     Скачано   '+t.downloads,568,314,950,32,C.cyan);
     text(g,'Ссылка действует ещё '+Math.ceil(t.left/60)+' мин.    «QR» закроет доступ.',546,398,990,32,C.good);
-    text(g,prov?(prov.received?'В ZIP есть XML, JSON и статус каждого раздела.':'MGU не вернул разделы. В ZIP есть диагностика и статус запросов.'):'Оставьте экран открытым до завершения загрузки.',546,444,995,27,C.soft);
+    const cv=t.report.atmProvisioning;
+    const status=cv&&cv.comparison?{sameField:'Совпадение в поле D0CE',different:'Различаются',prefixOnly:'Совпали 29 символов',unavailable:'Нет данных для сравнения'}[cv.comparison.current]:null;
+    text(g,status?'ID ATM2 и MGU   /   '+status:prov?(prov.received?'В ZIP есть XML, JSON и статус каждого раздела.':'MGU не вернул разделы. В ZIP есть диагностика и статус запросов.'):'Оставьте экран открытым до завершения загрузки.',546,444,995,27,C.soft);
     text(g,auto&&auto.state==='partial'?'Часть данных недоступна. Результат каждого шага есть в JSON.':'В файле есть время и коды сетей. «Снимок» создаст новую ссылку.',546,485,995,25,C.muted);
 }
 
@@ -627,6 +629,40 @@ function simFault(g,m){
         x.state==='reading'?'Дождитесь ответа ATM2':'«Снимок» читает память ATM2. «Отчёт» запускает все проверки',
         hit?'У B7F314 нет привязки к оператору или записи 03178A. По статусу SIM нельзя выбрать одну из трёх причин.':
         'Отсутствие записи по фильтру не подтверждает успешную регистрацию SIM.',hit?C.warn:C.cyan);
+}
+
+function atmComparison(g,m){
+    const r=m.atmProvisioning||{state:'idle'},a=r.d0ce||{},s=r.d0d3||{},h=r.mgu||{};
+    const status={idle:'Не запускалась',active:'Идёт запись',success:'Успешно',failed:'Ошибка',undefined:'Нет статуса'};
+    const errors={skipped:'Пропущено',rejected:'Отказ',timeout:'Нет ответа',format:'Формат неизвестен',
+        noInterface:'Нет интерфейса',offline:'Нет связи',occupied:'Канал занят',transport:'Ошибка связи'};
+    function why(x){
+        if(x.state==='rejected'&&Number.isInteger(x.nrc))return 'Отказ NRC 0x'+x.nrc.toString(16).toUpperCase();
+        if(x.reason==='writeActive')return 'Идёт запись';
+        return errors[x.reason]||errors[x.state]||(x.idState==='empty'?'Пусто':x.idState==='unsupportedFormat'?'Формат ID неизвестен':'—');
+    }
+    function pair(x,i,k,v,color){
+        const y=188+54*i;
+        text(g,k,x+24,y,183,26,C.soft);
+        text(g,v||'—',x+735,y,544,27,color||C.white,'right');
+    }
+    outline(g,30,760,'ATM2'+(a.ecu?'   /   '+a.ecu+'   ·   SIM '+a.smcc+' '+a.smnc:''),'D0CE');
+    pair(30,0,'ID',a.currentProvId||why(a),a.currentProvId?C.white:C.muted);
+    pair(30,1,'DAS из ПО',a.dasIdMatch?'Совпал ID DAS № '+a.dasIdMatch.index:a.currentProvId?'Нет совпадения ID':'—');
+    pair(30,2,'D0D3 · запись',status[s.writeState]||why(s),s.writeState==='active'||s.writeState==='failed'?C.warn:C.white);
+    pair(30,3,'D0D3 · ID',s.currentProvId||why(s),s.currentProvId?C.white:C.muted);
+    outline(g,810,760,'Данные сервиса MGU','ID7');
+    pair(810,0,'Текущий ID',h.currentProvId);
+    pair(810,1,'Блок / SIM',(h.ecu||'—')+'   /   '+(h.smcc||'—')+' '+(h.smnc||'—'));
+    pair(810,2,'ID OTA',h.otaID);
+    const rel={sameField:'Совпадает в поле D0CE',different:'Отличается от D0CE',prefixOnly:'Совпал префикс ID'};
+    pair(810,3,'OTA и D0CE',rel[(r.comparison||{}).ota]||'—');
+    const which=(r.comparison||{}).current;
+    const label={sameField:'Текущие ID совпали в пределах поля D0CE',prefixOnly:'Совпали первые 29 символов. Полный ID неизвестен',
+        different:'Текущие ID ATM2 и сервиса MGU различаются',unavailable:'Для сравнения нужны оба текущих ID'};
+    const title=r.state==='reading'?'Чтение '+({d0ce:'D0CE',d0d3:'D0D3',mgu:'MGU'}[r.step]||'ATM2')+'…':
+        s.writeState==='active'?'Чтение D0CE пропущено до окончания записи':label[which]||'Нажмите «Снимок» для чтения ID ATM2 и MGU';
+    footer(g,m,title,'D0D3 относится к записи через тестер. Совпадение ID не подтверждает совпадение XML.',which==='sameField'?C.good:C.cyan);
 }
 
 function traceStatus(trace){

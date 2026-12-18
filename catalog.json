@@ -5,8 +5,8 @@
       "id": "atm_link",
       "kind": "app",
       "title": "ATM Link",
-      "version": "1.12.0",
-      "description": "Download the full report and filtered XML and JSON Provisioning sections in one ZIP over the car hotspot.",
+      "version": "1.13.0",
+      "description": "Read ATM2 provisioning IDs via D0D3 and D0CE, compare them with MGU and download the diagnostic ZIP over Wi-Fi.",
       "mguHmi": [
         "ID7"
       ],
@@ -14,17 +14,17 @@
       "icon": "atm_link.png",
       "iconSha256": "c35a3df0c62fa119dad0e0e3eb9a488e965f437854f905db001e5ddd00c4c5bd",
       "artifact": {
-        "name": "atm_link@1.12.0.tgz",
-        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.12.0/atm_link%401.12.0.tgz",
-        "size": 1070721,
-        "sha256": "688f1d42e8541d1b513cffebaf12469344323dd2bab4cfaa3ea7f1692b492893"
+        "name": "atm_link@1.13.0.tgz",
+        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.13.0/atm_link%401.13.0.tgz",
+        "size": 1073465,
+        "sha256": "dfd0db0f58dfc459a0d068e5e8caadabb7800ead5d5436c52116b2bbc753d2ef"
       },
       "author": "skalitov-bit",
-      "highest": "1.12.0",
+      "highest": "1.13.0",
       "texts": {
         "ru": {
           "title": "ATM Link",
-          "description": "Отчёт по QR с разделами Provisioning в XML и JSON, диагностикой сети, eSIM и ATM2."
+          "description": "Сравнение ID Provisioning ATM2 и MGU, чтение D0D3 и D0CE и полный отчёт ZIP по QR."
         }
       },
       "requires": {
@@ -54,7 +54,7 @@
       },
       "artifact": {
         "name": "atm-link-report@1.0.1.tgz",
-        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.12.0/atm-link-report%401.0.1.tgz",
+        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.13.0/atm-link-report%401.0.1.tgz",
         "size": 3319,
         "sha256": "54cf62582685c29fd89ca5d3662b5f568e66d1110332d0a62e42fca300e91d50"
       }

@@ -44,7 +44,8 @@ function errorState(code){
 }
 function receive(v,key){
     key=key||'d26e';
-    const sid=key==='d26e'?0x22:(key==='download'||key==='switch')?0x31:0x19;
+    const prov=key==='d0ce'||key==='d0d3';
+    const sid=key==='d26e'||prov?0x22:(key==='download'||key==='switch')?0x31:0x19;
     if(!v)return null;
     const failure=errorState(v.errorCode);
     if(failure)return failure;
@@ -56,6 +57,10 @@ function receive(v,key){
     if(b[9]===0x7f&&b[10]===sid){
         if(b.length!==12)return {state:'format'};
         return b[11]===0x78?null:{state:'rejected',nrc:b[11]};
+    }
+    if(prov){
+        if(b[9]!==0x62||b[10]!==0xd0||b[11]!== (key==='d0ce'?0xce:0xd3))return null;
+        return require('./atm-provisioning').decode(key,b.slice(12));
     }
     if(key!=='d26e'){
         const result=require('./localization').positive(key,b.slice(9));
@@ -89,7 +94,7 @@ class Reader{
             if(this.job!==job||!job.channel||job.sent||!job.available)return;
             job.sent=true;
             clearTimeout(job.timer);
-            job.timer=setTimeout(()=>finish({state:'timeout'}),6500);
+            job.timer=setTimeout(()=>finish({state:'timeout'}),this.key==='d0ce'?9000:6500);
             this.result={state:'reading'};this.change();
             Promise.resolve().then(()=>this.job===job?job.channel.read(this.key):null).then(r=>{
                 const error=errorState(r&&typeof r==='object'?r.TasuErrorEnum:r);

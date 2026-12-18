@@ -90,6 +90,10 @@ async function watch(iface, instance, handlers, log, opts) {
         const p = await nativeTick(() => someip.buildProxy(cfg, String(instance)).then((px) => px.init().then(() => px)));
         res.proxy = p;
         if(iface==='de.bmw.infotainment.telematic.provisioning.Provisioning'&&String(instance)==='1'){
+            res.readProvisioningMeta=(key,active)=>nativeTick(()=>{
+                if(!active()||!['otaID','provisioningAttributes'].includes(key))throw Error('inactive');
+                return p.getValue(key,1600);
+            });
             res.readSubscription=(index,scalar,active,single)=>readSubscription(p,index,scalar,active,single);
         }
         if(iface==='de.bmw.infotainment.systemfunctions.diagnostics.job.SysInfra.DiagSysInfraLogTrace'&&String(instance)==='Inst1'){
@@ -138,6 +142,8 @@ async function watch(iface, instance, handlers, log, opts) {
 // Fixed ATM2 reads only. InternalTasu expects all bytes after SID in udsData.
 function atmRead(key){
     switch(key){
+    case 'd0d3':return [0x22,0xd0,0xd3];
+    case 'd0ce':return [0x22,0xd0,0xce];
     case 'd26e':return [0x22,0xd2,0x6e];
     case 'download':return [0x31,0x03,0xa0,0xef]; // requestRoutineResults only
     case 'switch':return [0x31,0x03,0xa0,0xee];

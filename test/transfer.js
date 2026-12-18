@@ -73,7 +73,8 @@ async function run(){
             filter:async names=>{for(const n of names)emit('xml',n,'<'+n+'><mcc>250,262</mcc><key>PRIVATE</key></'+n+'>');},
             query:async()=>({errorInfo:'INVALID_EXPRESSION'})})},()=>{});
         c.start();await until(()=>!c.job);
-        const snapshot=Object.assign({},full,{provisioning:c.result});
+        const comparison=require('../apps/atm_link/atm-provisioning').summary({d0ce:{currentProvId:'20210120-0900-9999-9999-00007'},d0d3:{state:'ok',writeState:'idle'}},{currentProvId:'20210120-0900-9999-9999-00003'});
+        const snapshot=Object.assign({},full,{provisioning:c.result,atmProvisioning:comparison});
         await s.open(snapshot,c.docs);await until(()=>s.status==='ready');
         assert.strictEqual((await get(s.url)).body.match(/href="([^"]+)"/)[1],'report.zip');
         const download=await new Promise((resolve,reject)=>{
@@ -88,10 +89,12 @@ async function run(){
         const verify=require('child_process').spawnSync(process.env.PYTHON||'python',['-c',[
             'import io,json,sys,zipfile,xml.etree.ElementTree as ET',
             'z=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read()))',
-            'assert z.testzip() is None and len(z.namelist())==4',
+            'assert z.testzip() is None and len(z.namelist())==5',
             'assert all(b"PRIVATE" not in z.read(n) for n in z.namelist())',
             's=json.loads(z.read("provisioning-status.json"))',
             'd=json.loads(z.read("diagnostics.json"))',
+            'assert d["atmProvisioning"]==json.loads(z.read("atm-provisioning.json"))',
+            'assert d["atmProvisioning"]["comparison"]["current"]=="different"',
             'assert d["provisioning"]==s and s["knownReceived"]==43 and len(d["history"])==120',
             'j=json.loads(z.read("provisioning.json"))["sections"]',
             'x=ET.fromstring(z.read("provisioning.xml"))',

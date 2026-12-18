@@ -116,9 +116,9 @@ view.page=10;png('reg-details',view);
 
 view.page=0;view.collection={step:2,results:{network:'ok',d26e:'noInterface'}};
 png('collect',view);
-view.collection.step=5;view.collection.received=9;png('provisioning',view);view.collection.step=6;png('ntrm-wait',view);
+view.collection.step=5;view.collection.received=9;png('provisioning',view);view.collection.step=6;png('atm-collect',view);view.collection.step=7;png('ntrm-wait',view);
 delete view.collection;
-report.collection={mode:'automatic',state:'partial',ok:4,total:6};report.provisioning={received:9};
+report.collection={mode:'automatic',state:'partial',ok:5,total:7};report.provisioning={received:5};report.atmProvisioning={comparison:{current:'different',ota:'different'}};
 view.page=5;checkQR('auto-qr','http://192.0.2.1:8472/r/00000000000000000000000000000000/');
 
 view.page=13;
@@ -127,6 +127,10 @@ view.localization={state:'ok',info:{state:'ok',availability:255,matches:[]}};png
 view.localization.info.matches=[{code:'B7F314',status:109}];png('b7f314',view);
 view.localization.info.matches[0].status=47;png('b7-current',view);
 
+view.page=15;png('atm-ids-empty',view);
+view.atmProvisioning={state:'ok',d0ce:{state:'ok',currentProvId:'20210120-0900-9999-9999-00007',ecu:'ATM02',smcc:'232',smnc:'003',dasIdMatch:{index:7}},
+    d0d3:{state:'ok',idState:'empty',writeState:'idle'},mgu:{currentProvId:'20250212-1700-0000-0000-00003',otaID:'12345678-9abc-4def-8123-456789012345',ecu:'MGU',smcc:'232',smnc:'003'},comparison:{current:'different',ota:'different'}};
+png('atm-ids',view);
 view.page=14;
 for(const state of ['matched','different','unavailable','checking']){
     view.ntrm=require('../apps/atm_link/ntrm').summary(state);
