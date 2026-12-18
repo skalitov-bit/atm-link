@@ -1,11 +1,14 @@
 'use strict';
 // A single in-memory snapshot. Only the OAP app handles the report and HTTP.
 const hotspot=require('./share-network');
-function page(count){
+function page(count,p,hasZip){
+    const summary=p?'<p>Provisioning · '+p.knownReceived+' из '+p.known+' известных разделов. Разделов с открытыми значениями — '+p.usable+'. Скрыто полей — '+p.redacted+'.</p>'+
+        (hasZip?'<a download href="report.zip">Скачать отчёт ZIP</a><p>Диагностика, XML, JSON и статус запросов. Это отфильтрованные данные MGU. Исходного файла OTA в архиве нет.</p>':'<p>Ошибка создания ZIP. Диагностика доступна отдельно.</p>'):'';
+
     return '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
       '<title>ATM Link · Диагностика</title><style>body{background:#071423;color:white;font:18px/1.5 system-ui;margin:10vh auto;max-width:28em;padding:24px}b{color:#52d9ff}a{display:block;color:#071423;background:#52d9ff;padding:16px;border-radius:12px;text-align:center;text-decoration:none;font-weight:bold}p{color:#bfd1e7}</style>'+
-      '<b>ATM LINK &nbsp; / &nbsp; 1.11.0</b><h1>Отчёт о связи</h1><p>Показания сети и eSIM на момент открытия QR, сохранённый снимок и журнал. Записей в журнале — '+count+'.</p>'+
-      '<a download href="report.json">Скачать полный отчёт JSON</a><p>В отчёте есть время и коды сетей. Передавайте файл только тем, кому доверяете. Оставьте экран QR открытым до завершения загрузки.</p></html>';
+      '<b>ATM LINK &nbsp; / &nbsp; 1.12.0</b><h1>Отчёт о связи</h1><p>Показания сети и eSIM на момент открытия QR, сохранённый снимок и журнал. Записей в журнале — '+count+'.</p>'+
+      summary+'<a download href="report.json">Скачать диагностику JSON</a><p>В отчёте есть время и коды сетей. Передавайте файл только тем, кому доверяете. Оставьте экран QR открытым до завершения загрузки.</p></html>';
 }
 class Share{
     constructor(options){
@@ -13,7 +16,7 @@ class Share{
     }
     close(state){
         this.epoch++;clearInterval(this.timer);
-        this.url=null;this.body=null;this.status=state||'offline';this.expires=0;
+        this.url=null;this.body=null;this.archive=null;this.summary=null;this.status=state||'offline';this.expires=0;
         if(this.pending)this.pending.destroy();
         this.pending=null;
         if(this.lease)this.lease.destroy();
@@ -21,7 +24,7 @@ class Share{
         if(this.server){try{this.server.close();}catch(e){}}
         this.server=null;this.clients.forEach(s=>s.destroy());this.clients.clear();
     }
-    async open(report){
+    async open(report,docs){
         this.close('starting');
         const id=this.epoch,o=this.opts,selected=o.network||hotspot.selected;
         const stop=s=>{if(id===this.epoch)this.close(s);};
@@ -32,6 +35,14 @@ class Share{
             this.body=JSON.stringify(report,null,2)+'\n';
             if(Buffer.byteLength(this.body)>262144)this.body=JSON.stringify(report)+'\n';
             if(Buffer.byteLength(this.body)>262144)return stop('size');
+            if(report.provisioning){
+                this.summary=report.provisioning;
+                if(docs)try{
+                    this.archive=require('./archive').zip({'diagnostics.json':this.body,
+                        'provisioning.xml':docs.xml,'provisioning.json':docs.json,
+                        'provisioning-status.json':JSON.stringify(this.summary,null,2)+'\n'});
+                }catch(e){this.archive=null;}
+            }
             this.count=report.history.length;this.downloads=0;
             this.filename='ATM-Link-diagnostics-'+report.utc.replace(/[^0-9TZ]/g,'-')+'.json';
             const server=this.server=require('http').createServer((req,res)=>this.respond(req,res));
@@ -64,15 +75,17 @@ class Share{
         const headers={'Cache-Control':'no-store','Referrer-Policy':'no-referrer','Connection':'close',
             'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"};
         function send(code,type,b){
-            res.writeHead(code,Object.assign(headers,{'Content-Type':type+'; charset=utf-8','Content-Length':Buffer.byteLength(b)}));
+            res.writeHead(code,Object.assign(headers,{'Content-Type':type==='application/zip'?type:type+'; charset=utf-8','Content-Length':Buffer.byteLength(b)}));
             res.end(req.method==='HEAD'?undefined:b);
         }
         if(!this.url||Date.now()>=this.expires||req.headers.host!==this.host)return send(404,'text/plain','Unavailable');
         if(req.method!=='GET'&&req.method!=='HEAD')return send(405,'text/plain','Read only');
-        if(req.url===this.prefix)return send(200,'text/html',page(this.count));
-        if(req.url!==this.prefix+'report.json')return send(404,'text/plain','Unavailable');
-        headers['Content-Disposition']='attachment; filename="'+this.filename+'"';
+        if(req.url===this.prefix)return send(200,'text/html',page(this.count,this.summary,!!this.archive));
+        const zipped=this.archive&&req.url===this.prefix+'report.zip';
+        if(!zipped&&req.url!==this.prefix+'report.json')return send(404,'text/plain','Unavailable');
+        headers['Content-Disposition']='attachment; filename="'+(zipped?this.filename.slice(0,-5)+'.zip':this.filename)+'"';
         if(req.method==='GET')res.once('finish',()=>{this.downloads++;});
+        if(zipped)return send(200,'application/zip',this.archive);
         send(200,'application/json',this.body);
     }
 }

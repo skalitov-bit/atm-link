@@ -116,9 +116,9 @@ view.page=10;png('reg-details',view);
 
 view.page=0;view.collection={step:2,results:{network:'ok',d26e:'noInterface'}};
 png('collect',view);
-view.collection.step=5;png('ntrm-wait',view);
+view.collection.step=5;view.collection.received=9;png('provisioning',view);view.collection.step=6;png('ntrm-wait',view);
 delete view.collection;
-report.collection={mode:'automatic',state:'partial',ok:4,total:5};
+report.collection={mode:'automatic',state:'partial',ok:4,total:6};report.provisioning={received:9};
 view.page=5;checkQR('auto-qr','http://192.0.2.1:8472/r/00000000000000000000000000000000/');
 
 view.page=13;

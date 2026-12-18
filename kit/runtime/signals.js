@@ -175,4 +175,52 @@ async function atmStatusChannel(onResponse,onAvailability){
         })};
     }catch(e){close();throw e;}
 }
-module.exports = { watch, atmStatusChannel };
+// A separate proxy owns the selective event filters for one foreground report.
+// Never change the SDK's or the subscription probe's filter.
+async function provisioningChannel(onData,active){
+    if(!someip)throw Error('unavailable');
+    const config=loadConfig('de.bmw.infotainment.telematic.provisioning.Provisioning');
+    const p=await nativeTick(async()=>{
+        if(!active())throw Error('cancelled');
+        const proxy=await someip.buildProxy(config,'1');
+        try{await proxy.init();return proxy;}
+        catch(e){if(proxy.shutdown)await proxy.shutdown();throw e;}
+    });
+    let closed=false;
+    const valid=()=>!closed&&active();
+    const call=fn=>nativeTick(()=>{if(!valid())throw Error('cancelled');return fn();});
+    function close(){
+        if(closed)return;
+        closed=true;
+        nativeTick(()=>p.shutdown&&p.shutdown()).catch(()=>{});
+    }
+    const formats={};
+    try{
+        // A newly initialized proxy can briefly be waiting for service discovery.
+        for(let i=0;i<12&&valid()&&p.isAvailable&&!p.isAvailable();i++)
+            await new Promise(resolve=>setTimeout(resolve,100));
+        for(const format of ['XML','JSON','Map']){
+            const name='provisioningData'+format,key=format.toLowerCase();
+            try{
+                await call(()=>p.subscribe({name,onReceive:(event,data)=>{
+                    if(!valid())return;
+                    try{
+                        const o=typeof event==='string'?{section:event,data}:Array.isArray(event)?
+                            {section:event[0],data:event[1]}:event;
+                        if(o)onData(key,o.section,o.data);
+                    }catch(e){/* Never log event data. */}
+                }}));
+                formats[key]=true;
+            }catch(e){formats[key]=false;}
+        }
+        if(!valid())throw Error('cancelled');
+        return {formats,close,
+            meta:key=>call(()=>{
+                if(key!=='otaID'&&key!=='provisioningAttributes')throw Error('unknown');
+                return p.getValue(key,1600);
+            }),
+            filter:section=>call(()=>p.callMethod('setFilterForProvisioningData',{section},2000)),
+            query:expression=>call(()=>p.callMethod('getValueJSON',{expression},2200))};
+    }catch(e){close();throw e;}
+}
+module.exports = { watch, atmStatusChannel, provisioningChannel };

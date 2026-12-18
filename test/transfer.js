@@ -68,10 +68,46 @@ async function run(){
         assert.strictEqual(report.history.length,120);assert.deepStrictEqual(report,full);
         assert.strictEqual(s.downloads,1);
         s.close();await until(()=>!tagged);assert.strictEqual(removed,1);
+        const {Collector}=require('../apps/atm_link/provisioning');
+        const c=new Collector({provisioningChannel:async emit=>({formats:{},close(){},meta:async()=>null,
+            filter:async names=>{for(const n of names)emit('xml',n,'<'+n+'><mcc>250,262</mcc><key>PRIVATE</key></'+n+'>');},
+            query:async()=>({errorInfo:'INVALID_EXPRESSION'})})},()=>{});
+        c.start();await until(()=>!c.job);
+        const snapshot=Object.assign({},full,{provisioning:c.result});
+        await s.open(snapshot,c.docs);await until(()=>s.status==='ready');
+        assert.strictEqual((await get(s.url)).body.match(/href="([^"]+)"/)[1],'report.zip');
+        const download=await new Promise((resolve,reject)=>{
+            http.get(s.url+'report.zip',r=>{
+                const chunks=[];
+                r.on('data',x=>chunks.push(x));r.on('error',reject);
+                r.on('end',()=>resolve({code:r.statusCode,headers:r.headers,body:Buffer.concat(chunks)}));
+            }).on('error',reject);
+        });
+        assert.strictEqual(download.code,200);assert.strictEqual(download.headers['content-type'],'application/zip');
+        assert(download.headers['content-disposition'].includes('.zip"'));
+        const verify=require('child_process').spawnSync(process.env.PYTHON||'python',['-c',[
+            'import io,json,sys,zipfile,xml.etree.ElementTree as ET',
+            'z=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read()))',
+            'assert z.testzip() is None and len(z.namelist())==4',
+            'assert all(b"PRIVATE" not in z.read(n) for n in z.namelist())',
+            's=json.loads(z.read("provisioning-status.json"))',
+            'd=json.loads(z.read("diagnostics.json"))',
+            'assert d["provisioning"]==s and s["knownReceived"]==43 and len(d["history"])==120',
+            'j=json.loads(z.read("provisioning.json"))["sections"]',
+            'x=ET.fromstring(z.read("provisioning.xml"))',
+            'assert len(j)==len(x)==43 and set(j)==set(a.attrib["name"] for a in x)',
+            'assert j["subscription_settings"]["data"]["mcc"]=="250,262"'
+        ].join('\n')],{input:download.body});
+        assert.strictEqual(verify.status,0,String(verify.stderr||verify.error));
+        assert.deepStrictEqual(JSON.parse((await get(s.url+'report.json')).body),JSON.parse(JSON.stringify(snapshot)));
+        const stale=s.prefix;
+        s.close();await until(()=>!tagged);assert(!s.archive&&!s.summary);
         await s.open(full);await until(()=>s.status==='ready');
+        assert.strictEqual((await get(s.url+'report.zip')).status,404);
+        assert.strictEqual((await get('http://'+s.host+stale+'report.zip')).status,404);
         assert.notStrictEqual(s.url.split('/r/')[1],url.split('/r/')[1]);
-        up=false;await until(()=>!s.url&&!tagged);assert.strictEqual(removed,2);
-        console.log('Report transfer OK: full JSON, snapshot, 120/120 events, session rotation and Wi-Fi loss');
+        up=false;await until(()=>!s.url&&!tagged);assert.strictEqual(removed,3);
+        console.log('Report transfer OK: ZIP with 43 XML/JSON sections, full JSON, snapshot, 120/120 events, session rotation and Wi-Fi loss');
     }finally{s.close();await stop();}
 }
 run().catch(e=>{console.error(e);process.exit(1);});

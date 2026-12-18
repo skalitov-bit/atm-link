@@ -1,10 +1,10 @@
 {
   "id": "atm_link",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "title": "ATM Link",
   "loggingId": "ATML",
   "vendor": "custom",
-  "description": "Проверка каталога MGU для NTRM / REG, статусы B7F314 и 03178A, сравнение сетей РФ и полный отчёт по QR.",
+  "description": "Отчёт по QR с разделами Provisioning в XML и JSON, диагностикой сети, eSIM и ATM2.",
   "mguHmi": [
     "ID7"
   ],
@@ -35,6 +35,8 @@
       "vehicleFinderSwitch": "rs"
     },
     "de.bmw.infotainment.telematic.provisioning.Provisioning": {
+      "otaID": "r", "provisioningAttributes": "r",
+      "_broadcasts": ["provisioningDataJSON", "provisioningDataXML", "provisioningDataMap"],
       "_methods": ["getValueJSON", "setFilterForProvisioningData", "getValue"],
       "provisioningDataState": "rs",
       "provisioningUpdateState": "rs",

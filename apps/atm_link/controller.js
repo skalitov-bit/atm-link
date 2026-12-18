@@ -29,31 +29,35 @@ function start(ctx) {
     const reader=new (require('./d26e').Reader)(ctx.signals,()=>{dirty=true;});
     const batch=new (require('./localization').Batch)(ctx.signals,()=>{dirty=true;});
     const probe=new (require('./subscription').Probe)(()=>{dirty=true;});
+    const provision=new (require('./provisioning').Collector)(ctx.signals,()=>{dirty=true;});
     let report=null,qr=null,qrValue='',lastStatus='',lastCount=0;
     function sample(now){
         const a=model.view(now,1),b=model.view(now,2);
         if(a.home||a.counts.Telephone1||(!b.counts.Telephone2&&a.fields&&!journal.last[2]))journal.observe(a,now);
         if(b.home||b.counts.Telephone2)journal.observe(b,now);
     }
-    function stopShare(){
+    function stopShare(keep){
+        if(!keep)provision.reset();
         share.close();report=null;qr=null;qrValue='';
     }
     function freeze(v,now,collection){
-        stopShare();sample(now);journal.flush(now,true);
+        stopShare(!!collection);sample(now);journal.flush(now,true);
         report=J.report(v,saved,journal.rows,now,reader.result,batch.result,probe.result,inbox.summary(),catalog.summary());
-        if(collection)report.collection=collection;
-        share.open(report);
+        if(collection){report.collection=collection;report.provisioning=provision.result;}
+        share.open(report,provision.docs);
     }
     let saved=readSaved(file),chosen=0,profilePage=0,page=0,visible=false,init=false;
     let pending='',deadline=0,note='',noteUntil=0,dirty=true,lastRender=0,beat=null,poll=null;
     function show(s){note=s;noteUntil=Date.now()+5500;dirty=true;}
     // Use the existing foreground heartbeat. One reader owns the transport at
     // a time. Never start a second request from a completion callback.
-    const checks=[reader,batch,probe,inbox],keys=['network','d26e','localization','subscription','mguTrace'];
+    const checks=[reader,batch,probe,inbox,provision],keys=['network','d26e','localization','subscription','mguTrace','provisioning'];
     let run=null;
     function busy(){return checks.some(c=>c.job||c.running);}
     function advance(now){
-        if(!run||busy())return;
+        if(!run)return;
+        if(provision.job&&run.received!==provision.result.received){run.received=provision.result.received;dirty=true;}
+        if(busy())return;
         const s=run;
         if(!s.step){
             const v=model.view(now,chosen,health);
@@ -192,7 +196,7 @@ function start(ctx) {
                 stopShare();page=0;
             }else if(page===5&&report&&report.collection){
                 // Retry a failed Wi-Fi transfer with the same diagnostic results.
-                qr=null;qrValue='';share.open(report);
+                qr=null;qrValue='';share.open(report,provision.docs);
             }else{page=5;freeze(v,now);}
             render(true);return;
         }
@@ -202,7 +206,7 @@ function start(ctx) {
                 if(page===14)catalog.start();}
             profilePage=0;
         }else if(page===5){
-            if(k==='SAVE'){freeze(v,now);}
+            if(k==='SAVE'){if(report&&report.collection){qr=null;qrValue='';share.open(report,provision.docs);}else freeze(v,now);}
             else {stopShare();page=0;}
             render(true);return;
         }

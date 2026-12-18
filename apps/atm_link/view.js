@@ -184,18 +184,19 @@ function progress(g,m){
     const s=m.collection;
     const steps=[['network','Сеть и eSIM'],['d26e','Профили ATM2  /  D26E'],
         ['localization','Локализация, регистрация и ошибки ATM2'],
-        ['subscription','Настройки подписки SIM'],['mguTrace','Статус трассировки MGU']];
+        ['subscription','Настройки подписки SIM'],['mguTrace','Статус трассировки MGU'],
+        ['provisioning','Provisioning  /  XML и JSON']];
     bars(g,30,51,32,5,C.cyan,C.line);
     text(g,'Полный отчёт',87,50,680,36,C.white);
-    text(g,s.step===steps.length?'Сверка каталога MGU':'Шаг '+(s.step+1)+' из 5',1550,50,530,32,C.cyan,'right');
+    text(g,s.step===steps.length?'Сверка каталога MGU':'Шаг '+(s.step+1)+' из '+steps.length,1550,50,530,32,C.cyan,'right');
     steps.forEach(([key,title],i)=>{
-        const y=85+i*62,active=i===s.step,done=i<s.step,ok=s.results[key]==='ok';
+        const y=78+i*53,active=i===s.step,done=i<s.step,ok=s.results[key]==='ok';
         const color=active?C.cyan:done?(ok?C.good:C.warn):C.muted;
-        g.roundRect(30,y,1540,54,10,active?'#193754':C.panel);
-        if(active)g.roundRect(30,y,6,54,3,C.cyan);
+        g.roundRect(30,y,1540,47,10,active?'#193754':C.panel);
+        if(active)g.roundRect(30,y,6,47,3,C.cyan);
         text(g,i+1,60,y+37,55,28,color);
         text(g,title,132,y+37,950,29,active||done?C.white:C.soft);
-        const status=active?(s.wait?'Пауза  '+s.wait+' с':'Чтение…'):done?(ok?'Готово':'Неполные данные'):'Ожидание';
+        const status=active?(s.wait?'Пауза  '+s.wait+' с':key==='provisioning'?'Получено  '+(s.received||0):'Чтение…'):done?(ok?'Готово':'Неполные данные'):'Ожидание';
         text(g,status,1540,y+37,420,28,color,'right');
     });
     footer(g,m,'QR появится после завершения проверок',
@@ -214,7 +215,7 @@ function exportQR(g,m){
         };
         const hint=messages[s]||messages.helper;
         g.roundRect(30,85,1540,275,20,C.panel);
-        text(g,'ПОЛНЫЙ ОТЧЁТ  /  JSON',68,145,1420,30,C.cyan);
+        text(g,t.report&&t.report.provisioning?'ПОЛНЫЙ ОТЧЁТ  /  ZIP':'ДИАГНОСТИКА  /  JSON',68,145,1420,30,C.cyan);
         text(g,hint[0],68,226,1410,49,C.white);
         text(g,hint[1],68,300,1420,32,C.soft);
         footer(g,m,s==='starting'?'Дождитесь появления QR-кода':'Нажмите «QR» для повторной попытки',
@@ -235,11 +236,12 @@ function exportQR(g,m){
     const auto=t.report.collection;
     text(g,auto?'Отчёт по Wi-Fi   ·   Полных ответов '+auto.ok+' из '+auto.total:'Полный отчёт по Wi-Fi',546,133,984,47,auto&&auto.state==='partial'?C.warn:C.white);
     text(g,'1. Подключите телефон к Wi-Fi автомобиля.',546,185,995,30,C.soft);
-    text(g,'2. Сканируйте код и нажмите «Скачать полный отчёт JSON».',546,232,995,30,C.soft);
+    const prov=t.report.provisioning;
+    text(g,prov?'2. Сканируйте код и нажмите «Скачать отчёт ZIP».':'2. Сканируйте код и скачайте JSON. Для ZIP нажмите «Отчёт».',546,232,995,30,C.soft);
     g.roundRect(544,257,1000,90,16,C.panel);
-    text(g,'Записей в журнале   '+t.report.history.length+'     /     Скачано   '+t.downloads,568,314,950,32,C.cyan);
+    text(g,(prov?'Разделов Provisioning   '+prov.received:'Записей в журнале   '+t.report.history.length)+'     /     Скачано   '+t.downloads,568,314,950,32,C.cyan);
     text(g,'Ссылка действует ещё '+Math.ceil(t.left/60)+' мин.    «QR» закроет доступ.',546,398,990,32,C.good);
-    text(g,'Оставьте экран открытым до завершения загрузки.',546,444,995,27,C.soft);
+    text(g,prov?(prov.received?'В ZIP есть XML, JSON и статус каждого раздела.':'MGU не вернул разделы. В ZIP есть диагностика и статус запросов.'):'Оставьте экран открытым до завершения загрузки.',546,444,995,27,C.soft);
     text(g,auto&&auto.state==='partial'?'Часть данных недоступна. Результат каждого шага есть в JSON.':'В файле есть время и коды сетей. «Снимок» создаст новую ссылку.',546,485,995,25,C.muted);
 }
 

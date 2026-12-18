@@ -85,7 +85,11 @@ async function controllerTest(auto){
         if(q==='22d26e')rx(frame(Buffer.concat([b('62d26e310004'),Buffer.from(privateId+'\x00310170987654321\x00')])));
         else rx(frame(responses[q]));
     });
-    const ctx={signals:Object.assign({},t.adapter,{watch:async (iface,instance,cb)=>{
+    const ctx={signals:Object.assign({},t.adapter,{provisioningChannel:async emit=>({
+        formats:{},close(){},meta:async()=>null,filter:async names=>{
+            if(auto==='ok')for(const name of names)emit('json',name,'{"enabled":true}');
+        },query:async()=>({errorInfo:1})
+    }),watch:async (iface,instance,cb)=>{
         if(auto&&iface.endsWith('.Telephone')&&Number(instance)===1){
             cb.nadInfo({nadInfoStructure:{smcc:'232',smnc:'003'}});
             cb.registerState({circuitSwitchedNetworkRegisterState:10,packetSwitchedNetworkRegisterState:3});
@@ -120,14 +124,16 @@ async function controllerTest(auto){
             assert.strictEqual(exported.current.home,'232003');
             assert.strictEqual(exported.current.code,'25002');
             assert.strictEqual(exported.collection.steps.subscription,'ok');
-            assert.strictEqual(exported.collection.total,5);
+            assert.strictEqual(exported.collection.total,6);
             assert.strictEqual(exported.ntrm.cause,'unknown');
             assert.strictEqual(exported.ntrm.subscribed,false);
             assert.strictEqual(exported.saved,null);
             assert(!JSON.stringify(exported).includes(privateId));
             if(auto==='ok'){
                 assert.strictEqual(exported.collection.state,'ok');
-                assert.strictEqual(exported.collection.ok,5);
+                assert.strictEqual(exported.collection.ok,6);
+                assert.strictEqual(exported.provisioning.knownReceived,43);
+                assert.strictEqual(exported.collection.steps.provisioning,'ok');
                 assert.strictEqual(exported.registration.b7f314.modemCause,'notExposed');
                 assert.strictEqual(exported.registration.b7f314.state,'stored');
                 assert.strictEqual(exported.registration.bmw.records[0].reason17F0,'0x08');
