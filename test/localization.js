@@ -121,6 +121,8 @@ async function controllerTest(auto){
             assert.strictEqual(exported.current.code,'25002');
             assert.strictEqual(exported.collection.steps.subscription,'ok');
             assert.strictEqual(exported.collection.total,5);
+            assert.strictEqual(exported.ntrm.cause,'unknown');
+            assert.strictEqual(exported.ntrm.subscribed,false);
             assert.strictEqual(exported.saved,null);
             assert(!JSON.stringify(exported).includes(privateId));
             if(auto==='ok'){
@@ -166,10 +168,14 @@ async function controllerTest(auto){
         buttons.PAGE();assert.strictEqual(ctrl.state().page,12);
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,0);
         buttons.PAGE();assert.strictEqual(ctrl.state().page,13);
+        buttons.PAGE();assert.strictEqual(ctrl.state().page,14);
+        await sleep(50);assert.strictEqual(ctrl.state().ntrm.catalog.state,'unavailable');
+        buttons.SAVE();await sleep(50);assert.strictEqual(ctrl.state().inbox.mguTrace.state,'noInterface');
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,0);
         buttons.QR();assert.strictEqual(ctrl.state().page,5);
         assert.strictEqual(exported.inbox.live.state,'notExposed');
         assert.strictEqual(exported.inbox.mguTrace.state,'noInterface');
+        assert.strictEqual(exported.ntrm.direct,'unverified');
         assert.strictEqual(exported.registration.b7f314.state,'stored');
         assert.strictEqual(exported.registration.russia.unassigned,1);
         assert.strictEqual(exported.registration.bmw.records[0].reason17F0,'0x08');

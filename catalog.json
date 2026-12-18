@@ -5,8 +5,8 @@
       "id": "atm_link",
       "kind": "app",
       "title": "ATM Link",
-      "version": "1.10.0",
-      "description": "One-button report, B7F314 status and possible triggers, 03178A details and Russian network comparison. Scan a single QR to download the full JSON over the car hotspot.",
+      "version": "1.11.0",
+      "description": "ID7 catalog check for NTRM / REG, B7F314 and 03178A details and Russian network comparison. Scan a single QR to download the full JSON over the car hotspot.",
       "mguHmi": [
         "ID7"
       ],
@@ -14,17 +14,17 @@
       "icon": "atm_link.png",
       "iconSha256": "c35a3df0c62fa119dad0e0e3eb9a488e965f437854f905db001e5ddd00c4c5bd",
       "artifact": {
-        "name": "atm_link@1.10.0.tgz",
-        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.10.0/atm_link%401.10.0.tgz",
-        "size": 1062302,
-        "sha256": "410b45fa0890321026b6c59d246c51bbfffe8efa5a112c39b8a84e3b665eb0c2"
+        "name": "atm_link@1.11.0.tgz",
+        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.11.0/atm_link%401.11.0.tgz",
+        "size": 1063687,
+        "sha256": "fad206348892cc532711514bacc83ec41fed5f7c70dc5e6138a111c2582e3bea"
       },
       "author": "skalitov-bit",
-      "highest": "1.10.0",
+      "highest": "1.11.0",
       "texts": {
         "ru": {
           "title": "ATM Link",
-          "description": "Разбор B7F314 и 03178A, сравнение сетей РФ и полный отчёт одной кнопкой с экспортом по QR."
+          "description": "Проверка каталога MGU для NTRM / REG, статусы B7F314 и 03178A, сравнение сетей РФ и полный отчёт по QR."
         }
       },
       "requires": {
@@ -54,7 +54,7 @@
       },
       "artifact": {
         "name": "atm-link-report@1.0.1.tgz",
-        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.10.0/atm-link-report%401.0.1.tgz",
+        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.11.0/atm-link-report%401.0.1.tgz",
         "size": 3319,
         "sha256": "54cf62582685c29fd89ca5d3662b5f568e66d1110332d0a62e42fca300e91d50"
       }

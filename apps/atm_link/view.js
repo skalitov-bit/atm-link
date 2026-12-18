@@ -37,12 +37,12 @@ function header(g,m){
     bars(g,30,51,32,5,C.cyan,C.line);
     text(g,'ATM LINK',87,50,189,34,C.white);
     g.fillRect(277,19,2,36,C.line);
-    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E','Локализация','Подписка SIM','Регистрация','Входящие SMS','Сети РФ','B7F314'][m.page],307,50,305,34,C.white);
-    const pos=m.page===5?13:m.page>5?m.page-1:m.page;
-    for(let i=0;i<14;i++)g.roundRect(614+14*i,32,11,7,3,i===pos?C.cyan:C.line);
+    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E','Локализация','Подписка SIM','Регистрация','Входящие SMS','Сети РФ','B7F314','NTRM / REG'][m.page],307,50,305,34,C.white);
+    const pos=m.page===5?14:m.page>5?m.page-1:m.page;
+    for(let i=0;i<15;i++)g.roundRect(614+13*i,32,10,7,3,i===pos?C.cyan:C.line);
     if(m.page>=6){
         text(g,'Только чтение',1120,47,319,28,C.cyan,'right');
-        text(g,m.page===13?'ATM2   /   Память событий':m.page===12?'Линия '+v.line+'   /   MCC 250':m.page===11?'ATM2   /   SMS':m.page===10?'Линия '+v.line+'   /   ATM2':m.page===9?'MGU   /   Provisioning':m.page===8?'ATM2   /   SIM':m.page===7?'Диагностика SIM':'Профили и модем',1560,47,403,28,C.soft,'right');
+        text(g,m.page===14?'MGU   /   ATM2':m.page===13?'ATM2   /   Память событий':m.page===12?'Линия '+v.line+'   /   MCC 250':m.page===11?'ATM2   /   SMS':m.page===10?'Линия '+v.line+'   /   ATM2':m.page===9?'MGU   /   Provisioning':m.page===8?'ATM2   /   SIM':m.page===7?'Диагностика SIM':'Профили и модем',1560,47,403,28,C.soft,'right');
         return;
     }
     if(m.page===5){
@@ -135,7 +135,7 @@ function draw(g,m){
     g.clear(C.base);
     if(m.collection){progress(g,m);return;}
     header(g,m);
-    [summary,compare,sources,details,journal,exportQR,esim,atmProfiles,localization,subscription,registration,incoming,networks,simFault][m.page](g,m);
+    [summary,compare,sources,details,journal,exportQR,esim,atmProfiles,localization,subscription,registration,incoming,networks,simFault,registrationTrace][m.page](g,m);
 }
 module.exports={draw,bars,faultPages};
 
@@ -187,7 +187,7 @@ function progress(g,m){
         ['subscription','Настройки подписки SIM'],['mguTrace','Статус трассировки MGU']];
     bars(g,30,51,32,5,C.cyan,C.line);
     text(g,'Полный отчёт',87,50,680,36,C.white);
-    text(g,'Шаг '+(s.step+1)+' из 5',1550,50,530,32,C.cyan,'right');
+    text(g,s.step===steps.length?'Сверка каталога MGU':'Шаг '+(s.step+1)+' из 5',1550,50,530,32,C.cyan,'right');
     steps.forEach(([key,title],i)=>{
         const y=85+i*62,active=i===s.step,done=i<s.step,ok=s.results[key]==='ok';
         const color=active?C.cyan:done?(ok?C.good:C.warn):C.muted;
@@ -567,9 +567,7 @@ function networks(g,m){
 
 function incoming(g,m){
     const inbox=m.inbox||{},trace=inbox.mguTrace||{state:'idle'};
-    const status={idle:'Ещё не проверено',reading:'Ожидание…',timeout:'Нет ответа',noInterface:'Нет интерфейса',
-        cancelled:'Отменено',transport:'Ошибка связи',invalid:'Нет значения',format:'Неясный ответ',rejected:'Запрос отклонён'};
-    const traceLabel=trace.state==='ok'?['Отключена','Не включена','Не включена','Включена','Есть записи'][trace.code]:status[trace.state];
+    const traceLabel=traceStatus(trace);
     outline(g,30,747,'Источники данных','ID7');
     function entry(i,label,value,color){
         text(g,label,55,184+54*i,357,27,C.soft);
@@ -627,4 +625,37 @@ function simFault(g,m){
         x.state==='reading'?'Дождитесь ответа ATM2':'«Снимок» читает память ATM2. «Отчёт» запускает все проверки',
         hit?'У B7F314 нет привязки к оператору или записи 03178A. По статусу SIM нельзя выбрать одну из трёх причин.':
         'Отсутствие записи по фильтру не подтверждает успешную регистрацию SIM.',hit?C.warn:C.cyan);
+}
+
+function traceStatus(trace){
+    const status={idle:'Ещё не проверено',reading:'Ожидание…',timeout:'Нет ответа',noInterface:'Нет интерфейса',
+        cancelled:'Отменено',transport:'Ошибка связи',invalid:'Нет значения',format:'Неясный ответ',rejected:'Запрос отклонён'};
+    const traceLabel=trace.state==='ok'?['Отключена','Не включена','Не включена','Включена','Есть записи'][trace.code]:status[trace.state];
+    return traceLabel||'—';
+}
+function registrationTrace(g,m){
+    const trace=(m.inbox||{}).mguTrace||{state:'idle'};
+    const state=m.ntrm?m.ntrm.catalog.state:'idle',known=state==='matched';
+    const labels={idle:'Ещё не проверен',checking:'Сверка…',matched:'Совпадает',different:'Отличается',
+        unavailable:'Нет доступа',timeout:'Нет ответа'};
+    outline(g,30,747,'Проверка интерфейсов','MGU');
+    function entry(i,label,value,color){
+        text(g,label,55,184+54*i,346,27,C.soft);
+        text(g,value,751,184+54*i,340,27,color||C.white,'right');
+    }
+    entry(0,'Каталог ID7',labels[state]||'—',known?C.cyan:C.muted);
+    entry(1,'Чтение NTRM / REG',known?'Канал не найден':'Не подтверждено',C.warn);
+    entry(2,'Трассировка MGU',traceStatus(trace),trace.state==='ok'?C.cyan:C.muted);
+    entry(3,'Причина отказа','Не получена',C.warn);
+    outline(g,797,773,'Коды в журнале ATM2','DLT');
+    for(const [i,code,label] of [[0,'PS 7','Запрещены услуги GPRS'],[1,'PS 8','Запрещены услуги GPRS и non-GPRS'],
+        [2,'CS 2','Абонент не найден в HLR']]){
+        text(g,code,823,191+i*54,106,29,C.cyan);
+        text(g,label,946,191+i*54,597,27,C.soft);
+    }
+    text(g,'Справка по кодам. События ATM2 не прочитаны.',823,352,710,25,C.muted);
+    footer(g,m,known?'В каталоге MGU нет известного способа читать события ATM2':
+        state==='different'?'Каталог отличается от изученного. Нужна проверка интерфейсов':
+        state==='checking'?'Проверяем каталог интерфейсов MGU…':'Сверить каталог MGU не удалось',
+        '«Снимок» проверяет статус трассировки MGU. Для точного кода нужна запись отказа из ATM2.',C.warn);
 }

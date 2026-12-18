@@ -10,7 +10,7 @@ article{background:#10233a;border-radius:14px;padding:18px}strong{font-size:22px
 input,button{font:inherit}button{cursor:pointer;border:none;background:#5ad8ff;color:#081626;font-weight:650;border-radius:9px;padding:12px 19px;margin:6px 6px 6px 0}
 #clear{background:#1b344c;color:white}#status{padding:14px 0;color:#ffcd86}li{padding:9px 0;border-top:1px solid #25394c}ul{padding:0;list-style:none}summary{cursor:pointer}
 </style>
-<header>ATM LINK　/　1.10.0　 ·　 ОФЛАЙН</header>
+<header>ATM LINK　/　1.11.0　 ·　 ОФЛАЙН</header>
 <h1>Входящие SMS и регистрация</h1>
 <p>Откройте журнал одного ATM2. Для бинарных записей требуется метка ECU ATM2. В текстовом экспорте источник нужно проверить самостоятельно. Поддерживаются файлы DLT v1 со служебным заголовком и подробными сообщениями, а также текст UTF-8 с парами NTRM / REG и SMS / RECV. До 64 МиБ. Файл остаётся на устройстве.</p>
 <input id="file" hidden type="file" accept=".dlt,.txt,.log,.asc,.csv"><button id="choose">Выбрать журнал</button><button id="save" hidden>Скачать сводку JSON</button><button id="clear" hidden>Очистить</button>
@@ -21,6 +21,7 @@ input,button{font:inherit}button{cursor:pointer;border:none;background:#5ad8ff;c
 <article>Последний отказ PS<strong id="ps"></strong><small id="psLabel"></small></article>
 <article>Последний отказ CS<strong id="cs"></strong><small id="csLabel"></small></article>
 </section>
+<p id="rejects"></p>
 <p id="sms"></p><p>Одна SMS может оставить обе отметки. Их нельзя складывать. Содержание, отправитель и ссылки в сводку не попадают. По отметке приёма нельзя установить наличие CAPTCHA.</p>
 <h2>Последние события</h2>
 <p>Сначала последние 30 совпадений. В JSON сохраняются до 256 последних событий. Время UTC относится к записи DLT. Для текстового файла указан номер строки.</p>
@@ -39,12 +40,13 @@ function parse(bytes){
  if(!bytes.length||bytes.length>67108864)throw Error('size');
  const b=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
  const binary=bytes.length>=4&&b.getUint32(0)===0x444c5401;
- const r={app:'ATM Link',version:'1.10.0',source:binary?'DLT-v1':'text',units:0,contexts:0,unsupported:0,foreignRecords:0,
+ const r={app:'ATM Link',version:'1.11.0',source:binary?'DLT-v1':'text',units:0,contexts:0,unsupported:0,foreignRecords:0,
+  ntrm:{source:binary?'ATM2/NTRM/REG':'textUnverified',PS7:0,PS8:0,CS2:0},
   ims:null,ps:null,cs:null,smsReceivedRecords:0,payloadRecords:0,textIgnoredRecords:0,eventCount:0,events:[]};
  function event(data,utc){
   const row=Object.assign({index:r.units},utc?{utc}:null,data);
   if(data.kind==='ims')r.ims=row;
-  if(data.kind==='reject')r[data.domain.toLowerCase()]=row;
+  if(data.kind==='reject'){r[data.domain.toLowerCase()]=row;r.ntrm[data.domain+data.code]++;}
   if(data.kind==='smsReceived'){r.smsReceivedRecords++;r.lastSmsRecord=row;if(data.payload==='present')r.payloadRecords++;}
   if(data.kind==='textIgnored'){r.textIgnoredRecords++;r.lastTextRecord=row;}
   r.eventCount++;r.events.push(row);
@@ -154,7 +156,7 @@ let report=null,token=0;
 function reset(){
  ++token;report=null;el('file').value='';el('status').textContent='Ожидание файла';
  for(const id of ['results','clear','save'])el(id).hidden=true;
- for(const id of ['events','ims','detail','ps','cs','psLabel','csLabel','sms'])el(id).textContent='';
+ for(const id of ['events','ims','detail','ps','cs','psLabel','csLabel','rejects','sms'])el(id).textContent='';
 }
 function where(row){return '#'+row.index+(row.utc?' · '+row.utc:'');}
 function display(r){
@@ -171,6 +173,9 @@ function display(r){
   el(k).textContent=reason?'Код '+item.code:'Нет данных';
   el(k+'Label').textContent=reason?reason[3]+' · '+where(item):'';
  }
+ el('rejects').textContent=(r.source==='DLT-v1'?'ATM2 · NTRM / REG':'NTRM / REG · источник текста не проверен')+
+   ' · Записей PS 7 — '+r.ntrm.PS7+', PS 8 — '+r.ntrm.PS8+', CS 2 — '+r.ntrm.CS2+
+   '. Подсчитаны строки отказа во всём прочитанном фрагменте. Одна попытка может дать несколько записей.';
  el('sms').textContent='Отметок приёма SMS — '+r.smsReceivedRecords+'. Отметок игнорирования текстовых SMS — '+r.textIgnoredRecords+'. Непустое поле Payload подтверждено в '+r.payloadRecords+' записях. Проверяется только структура бинарного DLT.';
  for(const e of r.events.slice(-30).reverse()){
   const li=document.createElement('li');

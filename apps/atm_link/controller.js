@@ -24,6 +24,7 @@ function start(ctx) {
     const ui=ctx.ui, model=new M.Model(), file=path.join(ctx.dataDir,'atm-link-v1.json');
     const subs={},health={}, journal=new J.Journal(path.join(ctx.dataDir,'atm-link-history.json'));
     const share=new Share();
+    const catalog=new (require('./ntrm').Catalog)(()=>{dirty=true;});
     const inbox=new (require('./inbox').Inbox)(ctx.signals,()=>{dirty=true;});
     const reader=new (require('./d26e').Reader)(ctx.signals,()=>{dirty=true;});
     const batch=new (require('./localization').Batch)(ctx.signals,()=>{dirty=true;});
@@ -39,7 +40,7 @@ function start(ctx) {
     }
     function freeze(v,now,collection){
         stopShare();sample(now);journal.flush(now,true);
-        report=J.report(v,saved,journal.rows,now,reader.result,batch.result,probe.result,inbox.summary());
+        report=J.report(v,saved,journal.rows,now,reader.result,batch.result,probe.result,inbox.summary(),catalog.summary());
         if(collection)report.collection=collection;
         share.open(report);
     }
@@ -71,6 +72,7 @@ function start(ctx) {
             batch.result={state:'occupied'};s.results.localization='occupied';s.step++;
         }
         if(s.step===keys.length){
+            if(catalog.job)return;
             const v=model.view(now,s.line,health);
             if(!v.code||!v.home||!M.ok(v.ps)||!M.ok(v.cs))s.results.network='partial';
             const ok=keys.filter(k=>s.results[k]==='ok').length;
@@ -87,7 +89,7 @@ function start(ctx) {
     }
     function cancelRun(){
         run=null;
-        checks.forEach(c=>c.cancel());
+        catalog.cancel();checks.forEach(c=>c.cancel());
     }
     function state(){
         const now=Date.now();
@@ -98,7 +100,7 @@ function start(ctx) {
                 qrValue=value;
             }
         }
-        return {v:model.view(now,run&&run.line||chosen,health),collection:run,page:page,profilePage:profilePage,d26e:reader.result,localization:batch.result,subscription:probe.result,inbox:inbox.summary(),rows:journal.rows,failed:journal.failed,
+        return {v:model.view(now,run&&run.line||chosen,health),collection:run,page:page,profilePage:profilePage,d26e:reader.result,localization:batch.result,subscription:probe.result,inbox:inbox.summary(),ntrm:catalog.summary(),rows:journal.rows,failed:journal.failed,
             transfer:{qr:share.url?qr:null,report:report,status:share.status,downloads:share.downloads,
                left:Math.max(0,Math.ceil((share.expires-now)/1000))},saved:saved,chosen:chosen,health:health,note:now<noteUntil?note:''};
     }
@@ -133,10 +135,12 @@ function start(ctx) {
             if(busy()){show('Дождитесь текущей проверки');render(true);return;}
             stopShare();page=0;profilePage=0;
             checks.forEach(c=>c.reset());
+            catalog.start();
             run={start:now,step:0,results:{}};
             refresh();render(true);return;
         }
-        if(page===11&&k==='SAVE'){
+        if((page===11||page===14)&&k==='SAVE'){
+            if(page===14)catalog.start();
             if(!inbox.start())show('Между запросами нужно подождать 10 секунд');
             render(true);return;
         }
@@ -150,6 +154,9 @@ function start(ctx) {
             if(n>12)profilePage=(profilePage+1)%Math.ceil(n/12);
             else show('«Линия» листает длинный список стран');
             render(true);return;
+        }
+        if(page===14&&k==='LINE'){
+            show('Каталог MGU общий для обеих линий');render(true);return;
         }
         if(page===11&&k==='LINE'){
             show('Пока нет записей SMS для просмотра');render(true);return;
@@ -177,7 +184,7 @@ function start(ctx) {
         if(page>=7&&k==='REMOVE'){
             show('Для удаления снимка откройте «Сравнение»');render(true);return;
         }
-        if(k==='QR'&&busy()){
+        if(k==='QR'&&(busy()||catalog.job)){
             show('Дождитесь завершения проверки');render(true);return;
         }
         if(k==='QR'){
@@ -191,7 +198,8 @@ function start(ctx) {
         }
         if(k==='PAGE'){
             if(page===5){stopShare();page=0;}
-            else {if(page===7)reader.cancel();if(page===8||page===10||page===12||page===13)batch.cancel();if(page===9)probe.cancel();if(page===11)inbox.cancel();page=page===4?6:page===13?0:page+1;}
+            else {if(page===7)reader.cancel();if(page===8||page===10||page===12||page===13)batch.cancel();if(page===9)probe.cancel();if(page===11||page===14)inbox.cancel();page=page===4?6:page===14?0:page+1;
+                if(page===14)catalog.start();}
             profilePage=0;
         }else if(page===5){
             if(k==='SAVE'){freeze(v,now);}
@@ -285,11 +293,12 @@ function start(ctx) {
         if(!on){
             if(run)cancelRun();
             sample(Date.now());journal.flush(Date.now(),true);
-            stopShare();reader.reset();batch.reset();probe.reset();inbox.reset();if(page===5)page=0;
+            stopShare();reader.reset();batch.reset();probe.reset();inbox.reset();catalog.cancel();if(page===5)page=0;
         }
         visible=on;pending='';note='';model.reset();journal.reset();profilePage=0;
         Object.keys(health).forEach(k=>{if(k.indexOf('#')>=0)delete health[k];});
         if(on){
+            if(page===14)catalog.start();
             render(true);
             if(!init)connect();else refresh();
             beat=setInterval(()=>render(false),500);

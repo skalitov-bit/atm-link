@@ -32,6 +32,11 @@ const sample=Buffer.concat([frame(ims('IMS_REGISTERED')),frame([ps7]),frame([ps8
     frame([cs2]),frame([sms,secret],'sms'),frame([text],'sms'),frame([ps7],'other'),
     frame(['Last',...ims('IMS_NOT_REGISTERED').slice(1)]),frame([Buffer.alloc(10)])]);
 const a=parse(sample);
+assert.deepStrictEqual(a.ntrm,{source:'ATM2/NTRM/REG',PS7:1,PS8:1,CS2:1});
+const otherUnit=frame([ps7]);otherUnit.write('HU01',20);
+assert.strictEqual(parse(otherUnit).ntrm.PS7,0);
+assert.strictEqual(parse(frame([ps8+' EXTRA'])).ntrm.PS8,0);
+assert.strictEqual(parse(frame([cs2],'other')).ntrm.CS2,0);
 assert.strictEqual(a.units,9);assert.strictEqual(a.eventCount,6);assert.strictEqual(a.unsupported,1);
 assert.strictEqual(a.ims.state,'IMS_REGISTERED');assert(a.ims.utc.endsWith('Z'));
 assert.strictEqual(a.ps.code,8);assert.strictEqual(a.cs.code,2);assert.strictEqual(a.events[1].code,7);
@@ -47,6 +52,8 @@ const lines=['NTRM REG log info verbose 10 '+ims('IMS_LIMITED_REGISTERED').join(
     'NTRM REG '+ps7,'SMS/RECV '+text,'NTRM/REG Last '+ims('IMS_REGISTERED').slice(1).join(''),
     'SMS RECV '+ps8,'OTHER REG '+cs2,'NTRM REG 17F0 08','NTRM REG 03178A','NTRM REG regState: 8'];
 const file=Buffer.from(lines.join('\r\n')),r=parse(file);
+assert.deepStrictEqual(r.ntrm,{source:'textUnverified',PS7:1,PS8:0,CS2:0});
+assert.strictEqual(parse(Buffer.from(('NTRM REG '+ps8+'\n').repeat(295))).ntrm.PS8,295);
 assert.strictEqual(r.eventCount,4);assert.strictEqual(r.ims.state,'IMS_LIMITED_REGISTERED');
 assert.strictEqual(r.ps.code,7);assert.strictEqual(r.cs,null);assert(!JSON.stringify(r).includes('PRIVATE'));
 assert.strictEqual(parse(Buffer.from(('NTRM REG '+ps8+'\n').repeat(295))).events.length,256);
@@ -55,6 +62,7 @@ assert.throws(()=>parse(Buffer.from([0,2,3,4])));
     elements.file.files=[{size:file.length,arrayBuffer:async()=>file}];
     await elements.file.onchange();
     assert.strictEqual(elements.results.hidden,false);
+    assert(elements.rejects.textContent.includes('PS 7 — 1'));
     assert.strictEqual(elements.ps.textContent,'Код 7');
     assert.strictEqual(elements.cs.textContent,'Нет данных');
     elements.clear.onclick();assert.strictEqual(elements.results.hidden,true);
