@@ -17,6 +17,9 @@ function time17F1(buf){
         s=buf.toString('hex',0,5);encoding='packed';
     }
     if(!/^\d{10}$/.test(s)||s==='0101000000')return;
+    // 01-01-70 00:00 is ambiguous (epoch / invalid GPS time). Do not
+    // manufacture a 2070 event or convert it into an observed network time.
+    if(s==='0101700000')return {invalid:true};
     const [day,month,yy,hour,minute]=s.match(/../g).map(Number);
     const date=new Date(Date.UTC(2000+yy,month-1,day,hour,minute));
     if(day<1||month<1||month>12||hour>23||minute>59||date.getUTCDate()!==day||date.getUTCMonth()!==month-1)return;
@@ -30,7 +33,9 @@ function readField(row,did,b,i,size){
     }
     if(did===0x17f0)row.cdReason=value;
     if(did===0x17f1){
-        const t=time17F1(b.slice(i,i+size));if(t)row.eventTime=t;
+        const t=time17F1(b.slice(i,i+size));
+        if(t&&t.invalid)row.timeInvalid=true;
+        else if(t)row.eventTime=t;
     }
     if(did===0x17f3)row.tech=value;
     if(did===0x17f4)row.rssiRaw=value;

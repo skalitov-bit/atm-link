@@ -2,7 +2,8 @@
 // Separate the two registration enums, BMW environment conditions and RIL denial causes.
 const N=require('./networks');
 const M=require('./model');
-const flags=['Ошибка активна','Ошибка в этом цикле','Ожидает подтверждения','Подтверждена',
+const B=require('./b7f314');
+const flags=['Последняя проверка выявила ошибку','Ошибка в этом цикле','Ожидает подтверждения','Подтверждена',
     'Тест не завершён после очистки','Ошибка после очистки','Тест не завершён в этом цикле','Запрошен индикатор'];
 function faults(l){
     const res=[];
@@ -34,7 +35,7 @@ function hex(n){return '0x'+('0'+n.toString(16).toUpperCase()).slice(-2);}
 function stored(v){return Number.isInteger(v)&&v>=1&&v<=7?v+' · '+states[v]:'—';}
 function analyze(v,localization,history){
     const l=localization||{},n=l.network||{},dtc=l.dtc||{};
-    const out={line:v.line===2?2:1,source:'Telephone.registerState',
+    const out={b7f314:B.analyze(l),line:v.line===2?2:1,source:'Telephone.registerState',
         ims:{state:'notExposed'},rejectCause:{state:'notExposed'},
         sms:{state:'notExposed'},dlt:{state:'notExposed'}};
     for(const k of ['cs','ps'])if([0,1,2,3,4,5,10].includes(v[k]))out[k]=v[k];
@@ -54,8 +55,9 @@ function analyze(v,localization,history){
     b.faults=faults(l);
     // B7F314 narrows the possible reasons in ATM2 018.003.020. Its domain
     // and time need not be those of any particular 03178A record.
-    if(l.info&&l.info.state==='ok'&&(l.info.matches||[]).some(e=>e.code==='B7F314')){
-        out.possibleReasons={basis:'B7F314',firmware:'018.003.020',ps:[7,8],cs:[2]};
+    if(out.b7f314.state==='stored'){
+        const codes=domain=>out.b7f314.possibleTriggers.filter(x=>x.domain===domain).map(x=>x.code);
+        out.possibleReasons={basis:'B7F314',firmware:out.b7f314.referenceFirmware,ps:codes('PS'),cs:codes('CS')};
     }
     if(n.state){
         b.state=n.state;
@@ -75,7 +77,8 @@ function analyze(v,localization,history){
                 for(const k of ['mcc','mnc'])if(Number.isInteger(r[k])&&r[k]>0&&r[k]<=999)x[k]=r[k];
                 const code=N.fromNumbers(x.mcc,x.mnc);
                 if(code){x.plmn=code;if(N.name(code))x.name=N.name(code);}
-                if(r.eventTime&&['text','packed'].includes(r.eventTime.encoding)&&/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(r.eventTime.value))
+                if(r.timeInvalid||r.eventTime&&r.eventTime.value==='2070-01-01T00:00')x.time17F1Invalid=true;
+                else if(r.eventTime&&['text','packed'].includes(r.eventTime.encoding)&&/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(r.eventTime.value))
                     x.time17F1={encoding:r.eventTime.encoding,value:r.eventTime.value};
                 if(byte(r.tech))x.tech17F3=r.tech;
                 if(byte(r.rssiRaw))x.rssi17F4=r.rssiRaw;

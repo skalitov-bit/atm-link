@@ -119,3 +119,9 @@ png('collect',view);
 delete view.collection;
 report.collection={mode:'automatic',state:'partial',ok:4,total:5};
 view.page=5;checkQR('auto-qr','http://192.0.2.1:8472/r/00000000000000000000000000000000/');
+
+view.page=13;
+view.localization={state:'idle'};png('b7-idle',view);
+view.localization={state:'ok',info:{state:'ok',availability:255,matches:[]}};png('b7-empty',view);
+view.localization.info.matches=[{code:'B7F314',status:109}];png('b7f314',view);
+view.localization.info.matches[0].status=47;png('b7-current',view);

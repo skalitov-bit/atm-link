@@ -126,6 +126,8 @@ async function controllerTest(auto){
             if(auto==='ok'){
                 assert.strictEqual(exported.collection.state,'ok');
                 assert.strictEqual(exported.collection.ok,5);
+                assert.strictEqual(exported.registration.b7f314.modemCause,'notExposed');
+                assert.strictEqual(exported.registration.b7f314.state,'stored');
                 assert.strictEqual(exported.registration.bmw.records[0].reason17F0,'0x08');
                 assert.strictEqual(exported.inbox.mguTrace.code,4);
                 assert.strictEqual(exported.subscription.context.download,3);
@@ -163,9 +165,12 @@ async function controllerTest(auto){
         assert.strictEqual(ctrl.state().inbox.mguTrace.state,'noInterface');
         buttons.PAGE();assert.strictEqual(ctrl.state().page,12);
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,0);
+        buttons.PAGE();assert.strictEqual(ctrl.state().page,13);
+        buttons.LINE();assert.strictEqual(ctrl.state().profilePage,0);
         buttons.QR();assert.strictEqual(ctrl.state().page,5);
         assert.strictEqual(exported.inbox.live.state,'notExposed');
         assert.strictEqual(exported.inbox.mguTrace.state,'noInterface');
+        assert.strictEqual(exported.registration.b7f314.state,'stored');
         assert.strictEqual(exported.registration.russia.unassigned,1);
         assert.strictEqual(exported.registration.bmw.records[0].reason17F0,'0x08');
         assert.strictEqual(exported.registration.rejectCause.state,'notExposed');

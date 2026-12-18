@@ -10,7 +10,7 @@ article{background:#10233a;border-radius:14px;padding:18px}strong{font-size:22px
 input,button{font:inherit}button{cursor:pointer;border:none;background:#5ad8ff;color:#081626;font-weight:650;border-radius:9px;padding:12px 19px;margin:6px 6px 6px 0}
 #clear{background:#1b344c;color:white}#status{padding:14px 0;color:#ffcd86}li{padding:9px 0;border-top:1px solid #25394c}ul{padding:0;list-style:none}summary{cursor:pointer}
 </style>
-<header>ATM LINK　/　1.9.0　 ·　 ОФЛАЙН</header>
+<header>ATM LINK　/　1.10.0　 ·　 ОФЛАЙН</header>
 <h1>Входящие SMS и регистрация</h1>
 <p>Откройте журнал одного ATM2. Для бинарных записей требуется метка ECU ATM2. В текстовом экспорте источник нужно проверить самостоятельно. Поддерживаются файлы DLT v1 со служебным заголовком и подробными сообщениями, а также текст UTF-8 с парами NTRM / REG и SMS / RECV. До 64 МиБ. Файл остаётся на устройстве.</p>
 <input id="file" hidden type="file" accept=".dlt,.txt,.log,.asc,.csv"><button id="choose">Выбрать журнал</button><button id="save" hidden>Скачать сводку JSON</button><button id="clear" hidden>Очистить</button>
@@ -39,7 +39,7 @@ function parse(bytes){
  if(!bytes.length||bytes.length>67108864)throw Error('size');
  const b=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
  const binary=bytes.length>=4&&b.getUint32(0)===0x444c5401;
- const r={app:'ATM Link',version:'1.9.0',source:binary?'DLT-v1':'text',units:0,contexts:0,unsupported:0,foreignRecords:0,
+ const r={app:'ATM Link',version:'1.10.0',source:binary?'DLT-v1':'text',units:0,contexts:0,unsupported:0,foreignRecords:0,
   ims:null,ps:null,cs:null,smsReceivedRecords:0,payloadRecords:0,textIgnoredRecords:0,eventCount:0,events:[]};
  function event(data,utc){
   const row=Object.assign({index:r.units},utc?{utc}:null,data);

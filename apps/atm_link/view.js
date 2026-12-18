@@ -37,12 +37,12 @@ function header(g,m){
     bars(g,30,51,32,5,C.cyan,C.line);
     text(g,'ATM LINK',87,50,189,34,C.white);
     g.fillRect(277,19,2,36,C.line);
-    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E','Локализация','Подписка SIM','Регистрация','Входящие SMS','Сети РФ'][m.page],307,50,305,34,C.white);
-    const pos=m.page===5?12:m.page>5?m.page-1:m.page;
-    for(let i=0;i<13;i++)g.roundRect(614+15*i,32,12,7,3,i===pos?C.cyan:C.line);
+    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E','Локализация','Подписка SIM','Регистрация','Входящие SMS','Сети РФ','B7F314'][m.page],307,50,305,34,C.white);
+    const pos=m.page===5?13:m.page>5?m.page-1:m.page;
+    for(let i=0;i<14;i++)g.roundRect(614+14*i,32,11,7,3,i===pos?C.cyan:C.line);
     if(m.page>=6){
         text(g,'Только чтение',1120,47,319,28,C.cyan,'right');
-        text(g,m.page===12?'Линия '+v.line+'   /   MCC 250':m.page===11?'ATM2   /   SMS':m.page===10?'Линия '+v.line+'   /   ATM2':m.page===9?'MGU   /   Provisioning':m.page===8?'ATM2   /   SIM':m.page===7?'Диагностика SIM':'Профили и модем',1560,47,403,28,C.soft,'right');
+        text(g,m.page===13?'ATM2   /   Память событий':m.page===12?'Линия '+v.line+'   /   MCC 250':m.page===11?'ATM2   /   SMS':m.page===10?'Линия '+v.line+'   /   ATM2':m.page===9?'MGU   /   Provisioning':m.page===8?'ATM2   /   SIM':m.page===7?'Диагностика SIM':'Профили и модем',1560,47,403,28,C.soft,'right');
         return;
     }
     if(m.page===5){
@@ -135,7 +135,7 @@ function draw(g,m){
     g.clear(C.base);
     if(m.collection){progress(g,m);return;}
     header(g,m);
-    [summary,compare,sources,details,journal,exportQR,esim,atmProfiles,localization,subscription,registration,incoming,networks][m.page](g,m);
+    [summary,compare,sources,details,journal,exportQR,esim,atmProfiles,localization,subscription,registration,incoming,networks,simFault][m.page](g,m);
 }
 module.exports={draw,bars,faultPages};
 
@@ -353,9 +353,11 @@ function faultRows(r){
         if(o.state!=='ok'){rows.push({label,error:o});continue;}
         if(!o.matches.length)rows.push({label,name:'Нет совпадений',value:'—'});
         for(const row of o.matches){
-            const active=o.availability&row.status&1;
+            const cycle=require('./b7f314').status(row,o.availability).cycle;
+            const active=cycle==='failed';
             rows.push({label:row.code,name:L.faults[row.code],active,
-                value:active?'Активна':row.status&o.availability&8?'Подтверждена':'Ожидает'});
+                value:active?'В этом цикле':cycle==='notCompleted'?'Тест не готов':cycle==='inconsistent'?'Спорные биты':
+                    row.status&o.availability&8?'Подтверждена':'В памяти'});
             const sub=({'03178A':'network',B7F352:'fallback',B7F353:'sua'})[row.code];
             if(!sub)continue;
             const x=r[sub]||{};
@@ -493,13 +495,14 @@ function registration(g,m){
     pair(55,3,'IMS и код модема','Нет данных MGU',C.muted);
     for(const [i,code] of ['B7F314','610036'].entries()){
         const hit=(b.faults||[]).find(x=>x.code===code),ok=!wait&&b.state!=='cancelled'&&((m.localization||{}).info||{}).state==='ok';
-        pair(55,4+i,'Память  /  '+code,hit?hit.label:ok?'Нет по фильтру':'—',hit?C.warn:C.muted);
+        const note=code==='B7F314'&&o.b7f314.cycle==='notCompleted'?'Тест не завершён':hit&&hit.label;
+        pair(55,4+i,'Память  /  '+code,hit?note:ok?'Нет по фильтру':'—',hit?C.warn:C.muted);
     }
     if(r){
         const network=r.plmn?[r.plmn,r.name].filter(Boolean).join('  ·  '):r.mcc||r.mnc?(r.mcc||'—')+' / '+(r.mnc||'—'):'—';
         pair(822,0,'Сеть  /  17EE, EF',network);
         pair(822,1,'Событие  /  17F0',r.reason17F0?r.reason17F0+' · '+d.reason:'—',denied?C.bad:C.cyan);
-        pair(822,2,'Время  /  17F1',r.time17F1?r.time17F1.value.replace('T','  '):'—');
+        pair(822,2,'Время  /  17F1',r.time17F1Invalid?'Дата недостоверна':r.time17F1?r.time17F1.value.replace('T','  '):'—');
         pair(822,3,'Радиосеть  /  RSSI',d.radio+'   /   '+d.signal);
         pair(822,4,'17F5  /  PS, CS',d.ps+'   /   '+d.cs);
         pair(822,5,'Метка  /  17F6, F7',r.labelConflict?'Конфликт меток':r.domain?d.domain:r.info?d.info:r.task?d.task:'Неизвестно',r.domain?C.cyan:C.warn);
@@ -513,7 +516,7 @@ function registration(g,m){
     footer(g,m,r?(denied?'В памяти есть отказ регистрации. Точный код модема неизвестен':
         'Событие из памяти ATM2 могло произойти раньше текущего сеанса'):
         wait?'Дождитесь завершения диагностики':'На стоянке нажмите «Снимок» для чтения памяти ATM2',
-        (rows.length>1?'«Линия» листает записи. ':'')+(o.possibleReasons?'B7F314 допускает PS 7, PS 8 или CS 2. Связь с конкретным событием 03178A неизвестна.':
+        (rows.length>1?'«Линия» листает записи. ':'')+(o.possibleReasons?'См. «B7F314» после «Сети РФ». Значения 17F0 и 17F5 не определяют код модема.':
         '17F5 может отражать только голосовую связь. Для определения PS или CS нужна метка ATM2.'),
         denied?C.warn:C.cyan);
 }
@@ -582,4 +585,46 @@ function incoming(g,m){
     text(g,'проверенные интерфейсы.',825,312,690,27,C.soft);
     footer(g,m,trace.state==='reading'?'Читаю статус трассировки MGU…':'«Снимок» проверит статус трассировки MGU',
         'Состояние трассировки MGU не подтверждает приём SMS на ATM2. «QR» откроет отчёт.',C.cyan);
+}
+
+function simFault(g,m){
+    const x=require('./b7f314').analyze(m.localization),hit=x.state==='stored',f=x.flags||{};
+    const states={idle:'Ещё не читали',reading:'Чтение…',cancelled:'Отменено',noMatch:'Нет по фильтру',
+        notRead:'Нет ответа',noInterface:'Нет интерфейса',timeout:'Время истекло',offline:'Нет связи',
+        occupied:'Канал занят',unsupportedMask:'Маска недоступна',format:'Неясный формат',rejected:'Отказ диагностики'};
+    const cycles={notCompleted:'Тест не завершён',failed:'Обнаружена ошибка',noFailure:'Тест без ошибки',
+        unknown:'Нет данных',inconsistent:'Противоречие флагов'};
+    const yes=v=>v===true?'Да':v===false?'Нет':'—';
+    outline(g,30,747,'Память событий ATM2','IS');
+    outline(g,797,773,'Возможные причины по коду ATM2','RIL');
+    function row(i,label,value,color){
+        const y=181+43*i;
+        text(g,label,55,y,303,26,C.soft);
+        text(g,value,752,y,380,27,color||C.white,'right');
+    }
+    row(0,'Запись B7F314',hit?'Есть   /   '+(x.status||'—'):states[x.state]||'Нет данных',hit?C.warn:C.soft);
+    row(1,'Текущий цикл',hit?cycles[x.cycle]:'—',x.cycle==='failed'?C.bad:C.white);
+    row(2,'Подтверждена',yes(f.confirmedDTC));
+    row(3,'Ошибка в этом цикле',f.testFailedThisOperationCycle===false?'Не отмечена':yes(f.testFailedThisOperationCycle));
+    row(4,'Код отказа модема','Нет в ответах MGU',C.muted);
+    if(hit){
+        x.possibleTriggers.forEach((v,i)=>{
+            const y=188+53*i;
+            text(g,v.domain+' '+v.code,823,y,95,28,C.cyan);
+            text(g,v.meaning,930,y,615,27,C.white);
+        });
+        text(g,'Три варианта для прошивки '+x.referenceFirmware,823,352,715,24,C.soft);
+    }else{
+        text(g,x.state==='noMatch'?'B7F314 не найден по фильтру':'Нет записи для анализа',823,216,710,34,C.white);
+        text(g,x.diagnosticNrc?'Диагностический NRC '+x.diagnosticNrc:'Фильтр 0x0C учитывает ожидающие',823,274,705,27,C.soft);
+        if(!x.diagnosticNrc)text(g,'подтверждения и подтверждённые записи.',823,312,705,27,C.soft);
+    }
+    const msg={notCompleted:'Запись сохранена. Проверка этого цикла ещё не завершена',
+        failed:'Ошибка была в этом цикле. Точный код неизвестен',
+        noFailure:'Запись сохранена. В этом цикле тест прошёл без ошибки',
+        inconsistent:'Статус проверки противоречив. Повторите чтение'};
+    footer(g,m,hit?msg[x.cycle]||'Запись сохранена. Когда возникла ошибка, неизвестно':
+        x.state==='reading'?'Дождитесь ответа ATM2':'«Снимок» читает память ATM2. «Отчёт» запускает все проверки',
+        hit?'У B7F314 нет привязки к оператору или записи 03178A. По статусу SIM нельзя выбрать одну из трёх причин.':
+        'Отсутствие записи по фильтру не подтверждает успешную регистрацию SIM.',hit?C.warn:C.cyan);
 }

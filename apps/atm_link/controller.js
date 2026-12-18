@@ -154,6 +154,9 @@ function start(ctx) {
         if(page===11&&k==='LINE'){
             show('Пока нет записей SMS для просмотра');render(true);return;
         }
+        if(page===13&&k==='LINE'){
+            show('B7F314 хранится в памяти блока без номера линии');render(true);return;
+        }
         if(page===12&&k==='LINE'){
             const n=require('./registration').analyze(v,batch.result,journal.rows).russia.networks.length;
             if(n>5)profilePage=(profilePage+1)%Math.ceil(n/5);
@@ -166,8 +169,8 @@ function start(ctx) {
             else show('Нет других записей 03178A');
             render(true);return;
         }
-        if((page===7||page===8||page===10||page===12)&&k==='SAVE'){
-            if(page===10||page===12)profilePage=0;
+        if((page===7||page===8||page===10||page===12||page===13)&&k==='SAVE'){
+            if(page===10||page===12||page===13)profilePage=0;
             if(!(page===7?reader:batch).start())show('Между запросами нужно подождать 10 секунд');
             render(true);return;
         }
@@ -188,7 +191,7 @@ function start(ctx) {
         }
         if(k==='PAGE'){
             if(page===5){stopShare();page=0;}
-            else {if(page===7)reader.cancel();if(page===8||page===10||page===12)batch.cancel();if(page===9)probe.cancel();if(page===11)inbox.cancel();page=page===4?6:page===12?0:page+1;}
+            else {if(page===7)reader.cancel();if(page===8||page===10||page===12||page===13)batch.cancel();if(page===9)probe.cancel();if(page===11)inbox.cancel();page=page===4?6:page===13?0:page+1;}
             profilePage=0;
         }else if(page===5){
             if(k==='SAVE'){freeze(v,now);}

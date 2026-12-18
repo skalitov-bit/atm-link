@@ -1,10 +1,10 @@
 {
   "id": "atm_link",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "title": "ATM Link",
   "loggingId": "ATML",
   "vendor": "custom",
-  "description": "Полный отчёт одной кнопкой, диагностика SIM и 03178A, сравнение сетей РФ и экспорт по QR.",
+  "description": "Разбор B7F314 и 03178A, сравнение сетей РФ и полный отчёт одной кнопкой с экспортом по QR.",
   "mguHmi": [
     "ID7"
   ],
