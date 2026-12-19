@@ -37,12 +37,12 @@ function header(g,m){
     bars(g,30,51,32,5,C.cyan,C.line);
     text(g,'ATM LINK',87,50,189,34,C.white);
     g.fillRect(277,19,2,36,C.line);
-    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E','Локализация','Подписка SIM','Регистрация','Входящие SMS','Сети РФ','B7F314','NTRM / REG','ID Provisioning'][m.page],307,50,305,34,C.white);
-    const pos=m.page===5?15:m.page>5?m.page-1:m.page;
-    for(let i=0;i<16;i++)g.roundRect(614+13*i,32,10,7,3,i===pos?C.cyan:C.line);
+    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E','Локализация','Подписка SIM','Регистрация','Входящие SMS','Сети РФ','B7F314','NTRM / REG','ID Provisioning','Сверка SIM'][m.page],307,50,305,34,C.white);
+    const pos=m.page===5?16:m.page>5?m.page-1:m.page;
+    for(let i=0;i<17;i++)g.roundRect(614+13*i,32,10,7,3,i===pos?C.cyan:C.line);
     if(m.page>=6){
         text(g,'Только чтение',1120,47,319,28,C.cyan,'right');
-        text(g,m.page===15?'ATM2   /   MGU':m.page===14?'MGU   /   ATM2':m.page===13?'ATM2   /   Память событий':m.page===12?'Линия '+v.line+'   /   MCC 250':m.page===11?'ATM2   /   SMS':m.page===10?'Линия '+v.line+'   /   ATM2':m.page===9?'MGU   /   Provisioning':m.page===8?'ATM2   /   SIM':m.page===7?'Диагностика SIM':'Профили и модем',1560,47,403,28,C.soft,'right');
+        text(g,m.page===16?(m.frozenSim?'Отчёт':'Сейчас')+'   /   Линия '+(m.frozenSim||v).line:m.page===15?'ATM2   /   MGU':m.page===14?'MGU   /   ATM2':m.page===13?'ATM2   /   Память событий':m.page===12?'Линия '+v.line+'   /   MCC 250':m.page===11?'ATM2   /   SMS':m.page===10?'Линия '+v.line+'   /   ATM2':m.page===9?'MGU   /   Provisioning':m.page===8?'ATM2   /   SIM':m.page===7?'Диагностика SIM':'Профили и модем',1560,47,403,28,C.soft,'right');
         return;
     }
     if(m.page===5){
@@ -135,7 +135,7 @@ function draw(g,m){
     g.clear(C.base);
     if(m.collection){progress(g,m);return;}
     header(g,m);
-    [summary,compare,sources,details,journal,exportQR,esim,atmProfiles,localization,subscription,registration,incoming,networks,simFault,registrationTrace,atmComparison][m.page](g,m);
+    [summary,compare,sources,details,journal,exportQR,esim,atmProfiles,localization,subscription,registration,incoming,networks,simFault,registrationTrace,atmComparison,simCheck][m.page](g,m);
 }
 module.exports={draw,bars,faultPages};
 
@@ -219,7 +219,7 @@ function exportQR(g,m){
         text(g,hint[0],68,226,1410,49,C.white);
         text(g,hint[1],68,300,1420,32,C.soft);
         footer(g,m,s==='starting'?'Дождитесь появления QR-кода':'Нажмите «QR» для повторной попытки',
-            '«Экран» вернёт сводку. Журнал и сохранённый снимок останутся на MGU.',C.cyan);
+            '«Линия» откроет сверку SIM и закроет доступ. «Экран» вернёт сводку.',C.cyan);
         return;
     }
     const n=Math.floor(424/(q.size+8)),side=q.size*n;
@@ -244,9 +244,44 @@ function exportQR(g,m){
     const cv=t.report.atmProvisioning;
     const status=cv&&cv.comparison?{sameField:'Совпадение в поле D0CE',different:'Различаются',prefixOnly:'Совпали 29 символов',unavailable:'Нет данных для сравнения'}[cv.comparison.current]:null;
     text(g,status?'ID ATM2 и MGU   /   '+status:prov?(prov.received?'В ZIP есть XML, JSON и статус каждого раздела.':'MGU не вернул разделы. В ZIP есть диагностика и статус запросов.'):'Оставьте экран открытым до завершения загрузки.',546,444,995,27,C.soft);
-    text(g,auto&&auto.state==='partial'?'Часть данных недоступна. Результат каждого шага есть в JSON.':'В файле есть время и коды сетей. «Снимок» создаст новую ссылку.',546,485,995,25,C.muted);
+    text(g,'«Линия» откроет сверку SIM из отчёта и закроет доступ по QR.',546,485,995,25,C.muted);
 }
 
+function simCheck(g,m){
+    const r=m.frozenSim||require('./sim-evidence').analyze(m.v,m.d26e,m.atmProvisioning,m.now);
+    const c=r.codes,q=r.checks;
+    const fmt=v=>v?v.slice(0,3)+' / '+v.slice(3):'—';
+    const field={unsupported:'Не распознано',placeholder:'Заглушка',missing:'Пусто',unavailable:'Нет данных'};
+    const active={multiple:'Несколько',none:'Нет активного',unavailable:'Нет данных'};
+    const verdicts={same:'Совпадает',different:'Отличается',unavailable:'Нет данных'};
+    function rowAt(x,i,k,v,color){
+        const y=180+45*i;
+        text(g,k,x+25,y,437,26,C.soft);
+        text(g,v,x+728,y,253,27,color||C.white,'right');
+    }
+    function result(i,label,value){
+        rowAt(810,i,label,verdicts[value],value==='same'?C.good:value==='different'?C.warn:C.muted);
+    }
+    outline(g,30,760,'Домашняя сеть SIM  ·  MCC / MNC','NAD');
+    rowAt(30,0,'По IMSI из NAD',c.subscriber?fmt(c.subscriber):field[r.subscriberField],c.subscriber?C.cyan:C.muted);
+    rowAt(30,1,'Коды модема NAD',fmt(c.nad));
+    rowAt(30,2,'ATM2 · D0CE',fmt(c.d0ce));
+    rowAt(30,3,'Provisioning MGU',fmt(c.mgu));
+    rowAt(30,4,'Активный профиль D26E',active[r.active]||fmt(c.activeProfile));
+    outline(g,810,760,'Сравнение без вывода номеров','SIM');
+    result(0,'Сеть по IMSI и коды NAD',q.subscriberVsNad);
+    result(1,'Сеть по IMSI и MGU',q.subscriberVsMgu);
+    result(2,'IMSI · NAD и профиль D26E',q.subscriptionNadVsProfile);
+    result(3,'ICCID · NAD и профиль D26E',q.cardNadVsProfile);
+    result(4,'ICCID · D0CE и профиль D26E',q.cardD0ceVsProfile);
+    const label={different:'Есть расхождения. Проверьте раздел simEvidence в JSON',
+        identifierMatch:'Есть совпадение по идентификатору активного профиля',
+        prefixOnly:'Видна домашняя сеть. Нет сверки номеров с активным профилем',
+        insufficient:'Недостаточно данных для сверки с активным профилем'};
+    footer(g,m,label[r.state],m.frozenSim?'Снимок из отчёта. Тип физической SIM не подтверждён. «Экран» вернёт сводку.':
+        '«Отчёт» обновит все источники. NAD и D0CE могут использовать одни и те же данные ATM2.',
+        r.state==='different'?C.warn:C.cyan);
+}
 function esim(g,m){
     const e=m.v.esim,s=e.selector,p=e.proxy,profiles=s.profiles||[];
     const states={readError:'Ошибка чтения',noValue:'Нет значений',waiting:'Нет ответа',offline:'Сервис недоступен',unavailable:'Нет интерфейса',

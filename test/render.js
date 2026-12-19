@@ -145,3 +145,10 @@ for(const state of ['matched','different','unavailable','checking']){
     view.inbox={mguTrace:state==='matched'?{state:'ok',code:0}:{state:'idle'}};
     png(state==='matched'?'ntrm':'ntrm-'+state,view);
 }
+
+view.page=16;view.now=now;png('sim-empty',view);
+view.frozenSim={line:1,state:'different',active:'single',
+    codes:{nad:'250002',subscriber:'250002',activeProfile:'310170',d0ce:'250002',mgu:'310170'},
+    checks:{subscriberVsNad:'same',subscriberVsMgu:'different',subscriptionNadVsProfile:'different',
+        cardNadVsProfile:'unavailable',cardD0ceVsProfile:'different'}};
+png('sim-check',view);

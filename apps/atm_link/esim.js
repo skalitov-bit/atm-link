@@ -48,7 +48,9 @@ function modem(v){
         if(k==='firmwareVersion' && /^v?\d{1,3}([.-]\d{1,3}){1,3}$/i.test(s))out.version=s;
         if(k==='manufacturerIdentification' && /^(peiker|qualcomm|continental|harman|quectel|telit|sierra wireless|ublox|u-blox|thales|gemalto|bmw)$/i.test(s))out.vendor=s;
     }
-    return Object.keys(out).length?out:null;
+    const sub=unwrap(p.imsi);
+    require('./sim-evidence').nad(out,sub,unwrap(p.imei));
+    return Object.keys(out).length||typeof sub==='string'||typeof p.imei==='string'?out:null;
 }
 function parse(field,raw){
     const v=unwrap(raw,field);

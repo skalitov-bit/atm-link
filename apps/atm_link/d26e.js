@@ -29,6 +29,7 @@ function decode(b){
             const valid=status<=4;
             const slot={slot:i,status:valid?status:null};
             if(valid&&/^[1-9]\d{13,14}$/.test(second))slot.mcc=second.slice(0,3);
+            if(valid)require('./sim-evidence').capture(slot,second,first);
             slots.push(slot);
         }
         if(!b.slice(offset).every(v=>v===0||v===255))throw Error('trailing');
@@ -89,7 +90,7 @@ class Reader{
             clearTimeout(job.timer);
             if(job.channel)job.channel.close();
             const at=Date.now();
-            this.result=Object.assign({at},r);
+            this.result=this.key==='d0ce'?Object.assign(r,{at}):Object.assign({at},r);
             if(job.tasu){
                 job.tasu.elapsedMs=Math.max(0,at-job.begin);
                 this.result.tasu=job.tasu;

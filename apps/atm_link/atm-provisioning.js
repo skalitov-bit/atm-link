@@ -24,6 +24,7 @@ function compare(atm,peer){
     return 'different';
 }
 function decode(key,b){
+    let card;
     const bad={state:'format',payloadLength:b.length};
     if(key==='d0d3'){
         if(b.length!==47||writeStates[b[46]]===undefined)return bad;
@@ -36,6 +37,8 @@ function decode(key,b){
         for(let i=0;i<7;i++){
             const end=b.indexOf(0,pos);
             if(end<0)return bad;
+            // HW, SW, application, EID, ICCID, IMEI, serial. Never use EID as card ID.
+            if(i===4)card=b.toString('latin1',pos,end);
             pos=end+1;
         }
         // Java may encode U+00FF in two bytes before replacing the last byte.
@@ -51,6 +54,7 @@ function decode(key,b){
         out.status=b[46];out.writeState=writeStates[out.status];
     }else{
         out.ecu='ATM02';out.smcc=b.toString('ascii',46,49);out.smnc=b.toString('ascii',49,52);
+        require('./sim-evidence').capture(out,null,card);
         const ref=reference(id);
         if(ref)out.dasIdMatch=ref;
     }
@@ -59,7 +63,7 @@ function decode(key,b){
 function summary(pair,meta){
     const left=pair.d0ce||{},status=pair.d0d3||{};
     const mgu={source:'MGU'};
-    for(const k of ['ecu','currentProvId','otaID','smcc','smnc','otaIDState','provisioningAttributesState']){
+    for(const k of ['ecu','currentProvId','otaID','smcc','smnc','otaIDState','provisioningAttributesState','attributesAt']){
         if(meta[k]!==undefined)mgu[k]=meta[k];
     }
     return {source:'ATM2',address:'0x61',originalXmlRead:false,fieldWidth:29,d0ce:left,d0d3:status,mgu,

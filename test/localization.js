@@ -96,7 +96,7 @@ async function controllerTest(auto){
         if(auto==='occupied')return {TasuErrorEnum:'EXCLUSIVE_MODE_ACTIVE'};
         if(q==='22d26e')rx(frame(Buffer.concat([b('62d26e310004'),Buffer.from(privateId+'\x00310170987654321\x00')])));
         else if(q==='22d0d3')rx(frame(Buffer.concat([b('62d0d3'),prefix,b('02')])));
-        else if(q==='22d0ce')rx(frame(Buffer.concat([b('62d0ce'),prefix,Buffer.from('232003ATM02\0A\0B\0C\0'+privateId+'\0\0\0\0'),b('ff')])));
+        else if(q==='22d0ce')rx(frame(Buffer.concat([b('62d0ce'),prefix,Buffer.from('232003ATM02\0A\0B\0C\0'+privateId+'\0'+privateId+'\0\0\0'),b('ff')])));
         else rx(frame(responses[q]));
     });
     const ctx={signals:Object.assign({},t.adapter,{provisioningChannel:async emit=>({
@@ -105,7 +105,7 @@ async function controllerTest(auto){
         },query:async()=>({errorInfo:1})
     }),watch:async (iface,instance,cb)=>{
         if(auto&&iface.endsWith('.Telephone')&&Number(instance)===1){
-            cb.nadInfo({nadInfoStructure:{smcc:'232',smnc:'003'}});
+            cb.nadInfo({nadInfoStructure:{smcc:'232',smnc:'003',imsi:'232031234567890'}});
             cb.registerState({circuitSwitchedNetworkRegisterState:10,packetSwitchedNetworkRegisterState:3});
             cb.signalQuality({netCode:'25002',receivedSignalStrength:17});
         }
@@ -146,6 +146,10 @@ async function controllerTest(auto){
             if(auto==='ok'){
                 assert.strictEqual(exported.collection.state,'ok');
                 assert.strictEqual(exported.collection.ok,7);
+                assert.strictEqual(exported.simEvidence.checks.cardD0ceVsProfile,'same');
+                assert.strictEqual(exported.simEvidence.checks.subscriptionNadVsProfile,'different');
+                assert.strictEqual(exported.simEvidence.codes.subscriber,'232003');
+                assert(!JSON.stringify(exported).includes('232031234567890'));
                 assert.strictEqual(exported.provisioning.knownReceived,43);
                 assert.strictEqual(exported.collection.steps.provisioning,'ok');
                 assert.strictEqual(exported.registration.b7f314.modemCause,'notExposed');
@@ -168,6 +172,10 @@ async function controllerTest(auto){
             }
             const frozen=exported;
             buttons.QR();assert.strictEqual(exported,frozen);assert.strictEqual(opens,2);
+            if(auto==='ok'){
+                buttons.LINE();assert.strictEqual(ctrl.state().page,16);
+                assert.strictEqual(ctrl.state().frozenSim,frozen.simEvidence);
+            }
             buttons.PAGE();assert.strictEqual(ctrl.state().page,0);
             return;
         }

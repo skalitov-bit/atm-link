@@ -17,6 +17,7 @@ function collectMeta(meta,k,v){
     if(v&&typeof v==='object'&&Object.prototype.hasOwnProperty.call(v,'value'))v=v.value;
     if(k==='otaID')meta.otaID=identifier(v);
     else if(v&&typeof v==='object'){
+        meta.attributesAt=Date.now();
         meta.currentProvId=identifier(v.currentProvId);
         if(typeof v.ecu==='string'){
             const ecu=v.ecu.replace(/[\0 ]+$/g,'').trim();
