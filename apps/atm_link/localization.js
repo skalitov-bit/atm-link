@@ -44,9 +44,18 @@ function positive(key,b){
     if(status===255)return {state:'invalid'};
     if(status>(key==='download'?4:6))return {state:'format'};
     const result={state:'ok',status};
-    if(key==='download'&&n===7){
-        const name=b.toString('ascii',4,7);
-        if(/^[1-9]\d\d$/.test(name))result.targetMcc=name;
+    if(key==='download'){
+        // Never export arbitrary names. The ERA marker is shared with the
+        // commercial downloader and may survive a change of status.
+        result.nameKind=n===4?'empty':'other';
+        if(n===10&&b.toString('ascii',4,10)==='RUSSIA')result.nameKind='eraMarker';
+        if(n===7){
+            const name=b.toString('ascii',4,7);
+            if(/^[1-9]\d\d$/.test(name)){
+                result.nameKind='mcc';
+                result.targetMcc=name;
+            }
+        }
     }
     return result;
 }
@@ -55,6 +64,17 @@ class Batch{
     constructor(signals,change){
         this.signals=signals;this.change=change;
         this.running=false;this.result={state:'idle'};this.last=null;
+        this.observations=[];
+    }
+    observe(r){
+        if(!r||r.state!=='ok'||!Number.isInteger(r.at)||!Number.isInteger(r.status)||r.status<0||r.status>4)return;
+        if(!['empty','other','eraMarker','mcc'].includes(r.nameKind))return;
+        const row={at:r.at,status:r.status,nameKind:r.nameKind};
+        if(r.nameKind==='mcc'){
+            if(typeof r.targetMcc!=='string'||!/^[1-9]\d\d$/.test(r.targetMcc))return;
+            row.targetMcc=r.targetMcc;
+        }
+        this.observations=this.observations.concat(row).slice(-12);
     }
     start(){
         const now=Date.now();
@@ -69,6 +89,7 @@ class Batch{
             if(this.reader!==reader||!this.running)return;
             this.result[key]=reader.result;
             if(reader.job){this.change();return;}
+            if(key==='download')this.observe(reader.result);
             this.reader=null;
             const state=reader.result.state;
             if(['offline','occupied','transport','noInterface','cancelled'].includes(state)){

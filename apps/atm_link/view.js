@@ -404,8 +404,11 @@ function localization(g,m){
             !ok?C.soft:o.status===2?C.good:o.status===3||o.status===5?C.bad:C.white,'right');
     });
     g.fillRect(54,306,717,2,C.line);
-    text(g,'MCC в имени загрузки',54,352,488,26,C.soft);
-    text(g,r.download&&r.download.targetMcc||'—',770,352,192,29,C.white,'right');
+    const dl=r.download||{}, tag=dl.nameKind;
+    const marker=dl.state!=='ok'?'—':tag==='empty'?'Пусто':tag==='eraMarker'?'RUSSIA · ЭРА':
+        tag==='other'?'Другое · скрыто':dl.targetMcc?'MCC '+dl.targetMcc:'Нет данных';
+    text(g,'Имя в ответе A0EF',54,352,360,26,C.soft);
+    text(g,marker,770,352,340,28,C.white,'right');
     const rows=faultRows(r),pages=faultPages(r);
     const page=(m.profilePage||0)%pages;
     panel(815,755,'Сеть и SIM',pages>1?'Лист '+(page+1)+' / '+pages:'Память ATM2');
@@ -431,6 +434,7 @@ function localization(g,m){
         ({ok:'Проверка завершена',partial:'Получена часть ответов',failed:'Нет распознанных ответов',cancelled:'Проверка отменена'}[r.state]||'Проверка')+
         (pages>1?'    /    «Линия» листает записи':'')+'    /    «QR» откроет отчёт';
     footer(g,m,title,idle?'Загрузка и переключение профилей не запускаются. Сохранённый снимок останется прежним.':
+        dl.state==='ok'&&dl.status===4?'Статус 04 бывает и после сброса. По имени нельзя подтвердить загрузку профиля.':
         '«Экран» откроет проверку подписки. NRC относится к диагностическому запросу.',r.state==='ok'?C.good:idle||waiting?C.cyan:C.warn);
 }
 

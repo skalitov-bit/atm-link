@@ -44,6 +44,7 @@ function start(ctx) {
     function freeze(v,now,collection){
         stopShare(!!collection);sample(now);journal.flush(now,true);
         report=J.report(v,saved,journal.rows,now,reader.result,batch.result,probe.result,inbox.summary(),catalog.summary());
+        report.downloadReadings=batch.observations.slice();
         if(atmProv.result.comparison)report.atmProvisioning=atmProv.result;
         if(collection){report.collection=collection;report.provisioning=provision.result;}
         share.open(report,provision.docs);
@@ -225,10 +226,10 @@ function start(ctx) {
             render(true);return;
         }
         if(page===4&&k==='REMOVE'){
-            if(!journal.rows.length)show('Журнал пуст');
+            if(!journal.rows.length&&!batch.observations.length)show('Журнал пуст');
             else if(!confirm){pending=k;deadline=now+5500;show('Ещё раз «Удалить» для очистки журнала');}
             else {
-                try{journal.clear();show('Журнал очищен');}
+                try{journal.clear();batch.observations=[];show('Журнал очищен');}
                 catch(e){show('Ошибка очистки журнала');}
             }
             render(true);return;

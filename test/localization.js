@@ -12,9 +12,19 @@ function frame(value,source=97){
 }
 const read=(key,hex)=>receive(frame(typeof hex==='string'?b(hex):hex),key);
 const ok=rr('download','250',3);
-assert.deepStrictEqual(read('download',ok),{state:'ok',status:3,targetMcc:'250'});
+assert.deepStrictEqual(read('download',ok),{state:'ok',status:3,targetMcc:'250',nameKind:'mcc'});
 assert.deepStrictEqual(read('switch',rr('switch',privateId,2)),{state:'ok',status:2});
-assert.deepStrictEqual(read('download',rr('download',privateId,2)),{state:'ok',status:2});
+assert.deepStrictEqual(read('download',rr('download',privateId,2)),{state:'ok',status:2,nameKind:'other'});
+for(const [name,kind] of [['','empty'],['RUSSIA','eraMarker'],['RUSSIA1','other'],['000','other'],['x250','other'],['25002','other']]){
+    assert.deepStrictEqual(read('download',rr('download',name,4)),{state:'ok',status:4,nameKind:kind});
+}
+const sample=new Batch(null,()=>{});
+for(let at=1;at<=14;at++)sample.observe({at,...read('download',rr('download',privateId,4)),privateId});
+sample.reset();
+sample.observe({at:15,state:'timeout'});
+assert.strictEqual(sample.observations.length,12);
+assert.deepStrictEqual(sample.observations[0],{at:3,status:4,nameKind:'other'});
+assert(!JSON.stringify(sample.observations).includes(privateId));
 assert.strictEqual(read('switch',rr('switch','',6)).status,6);
 assert.strictEqual(read('download',rr('download','',6)).state,'format');
 assert.strictEqual(read('download',rr('download','',255)).state,'invalid');
@@ -201,6 +211,7 @@ async function controllerTest(auto){
         assert.deepStrictEqual(exported.subscription.mccs,['250','262']);
         assert.strictEqual(exported.subscription.context.download,3);
         assert.strictEqual(exported.localization.download.targetMcc,'250');
+        assert.strictEqual(exported.downloadReadings.slice(-1)[0].targetMcc,'250');
         assert.strictEqual(exported.d26e.slots[0].status,4);
         assert(!JSON.stringify(exported).includes(privateId));assert.deepStrictEqual(t.sent,['22d26e',...Object.keys(responses),'22d0d3','22d0ce']);
         show(false);

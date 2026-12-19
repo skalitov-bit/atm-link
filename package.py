@@ -136,7 +136,7 @@ toolData=buf.getvalue()
 verify_tool(root/'dist'/toolName)
 desc.update(author='skalitov-bit',highest=ver,texts={'ru':{'title':'ATM Link','description':spec['description']}},
     requires={component['id']:component['version']})
-desc['description']='Read ATM2 provisioning IDs via D0D3 and D0CE, compare them with MGU and download the diagnostic ZIP over Wi-Fi.'
+desc['description']='Inspect the A0EF profile name category and up to 12 status readings per session in the QR report.'
 tool={k:component[k] for k in ('id','title','kind','description','version','mguHmi','uninstallable','requires')}
 tool.update(author='skalitov-bit',highest=tool['version'],
     texts={'ru':{'title':tool['title'],'description':'Передача полного отчёта ATM Link по QR через точку доступа автомобиля.'}},

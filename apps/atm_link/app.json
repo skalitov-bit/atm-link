@@ -1,10 +1,10 @@
 {
   "id": "atm_link",
-  "version": "1.13.0",
+  "version": "1.13.1",
   "title": "ATM Link",
   "loggingId": "ATML",
   "vendor": "custom",
-  "description": "Сравнение ID Provisioning ATM2 и MGU, чтение D0D3 и D0CE и полный отчёт ZIP по QR.",
+  "description": "Исследовательская сборка. Имя в ответе A0EF и история до 12 чтений за сеанс в отчёте по QR.",
   "mguHmi": [
     "ID7"
   ],

@@ -90,6 +90,12 @@ view.localization={state:'ok',at:now,info:{state:'ok',availability:255,matches:[
     switch:{state:'ok',status:6},dtc:{state:'ok',availability:255,matches:[
         {code:'03178A',status:9},{code:'B7F30E',status:8}]},network:{state:'ok',records:[{record:1,cdReason:8,domain:'PS'}]}};
 png('loc',view);
+for(const kind of ['empty','eraMarker','other']){
+    view.localization.download={state:'ok',status:4,nameKind:kind};
+    view.localization.switch={state:'ok',status:4};
+    view.localization.dtc.matches=[];
+    png('lab-'+kind,view);
+}
 
 view.page=9;view.subscription={state:'idle'};png('sub-idle',view);
 view.subscription={state:'ok',retries:5,timer:15,mccs:['204','222','234','250','262','310','311'],
