@@ -85,14 +85,19 @@ function sanitize(format,raw,section){
                 if(key!=='#text'&&(!nameRE.test(id)||/\d{8}|[a-f0-9]{16}/i.test(id)||/^(?:constructor|__proto__|prototype)$/i.test(id))){
                     hidden++;continue;
                 }
-                const normalized=id.replace(/[^a-z0-9]/gi,'');
+                const normalized=id.replace(/[^a-z0-9]/gi,'').toLowerCase();
+                if(section==='trigger_service'&&normalized==='userloginrequired'&&
+                   /^(?:true|false|0|1)$/i.test(String(x[key]))&&['boolean','string','number'].includes(typeof x[key])){
+                    kept++;out[key]=x[key];continue;
+                }
                 out[key]=(sensitive.test(normalized)||privateRecord&&/^(?:text|value|data|content|val)$/i.test(normalized))?hide():clean(x[key],key==='#text'?k:normalized,depth+1);
             }
             return out;
         }
         if(!['number','string','boolean'].includes(typeof x))invalid();
         const s=String(x).trim();
-        if(enumRE.test(s)||/^-?\d{1,6}(?:\.\d{1,4})?$/.test(s)||
+        if((section==='trigger_service'&&k==='appstarttype'&&/^(autostart|manual|foreground|background)$/i.test(s))||
+           (section==='prov'&&k==='otareceptionmode'&&/^(joynr|pinguin)$/i.test(s))||enumRE.test(s)||/^-?\d{1,6}(?:\.\d{1,4})?$/.test(s)||
            (/mcc/i.test(k)&&/^\d{3}(?:,\d{3}){1,255}$/.test(s))){
             kept++;return typeof x==='string'?s:x;
         }
@@ -102,6 +107,9 @@ function sanitize(format,raw,section){
     if(format==='xml'){
         if(typeof raw!=='string')invalid();
         tree=parseXML(raw);
+    }else if(format==='map'&&raw instanceof Map){
+        tree=Object.create(null);
+        raw.forEach((v,k)=>{if(typeof k!=='string')invalid();tree[k]=v;});
     }else tree=typeof raw==='string'?JSON.parse(raw):raw;
     if(tree&&typeof tree==='object'&&Object.keys(tree).length===1&&Object.prototype.hasOwnProperty.call(tree,section))
         tree=tree[section];

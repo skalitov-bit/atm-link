@@ -69,13 +69,15 @@ async function run(){
         assert.strictEqual(s.downloads,1);
         s.close();await until(()=>!tagged);assert.strictEqual(removed,1);
         const {Collector}=require('../apps/atm_link/provisioning');
-        const c=new Collector({provisioningChannel:async emit=>({formats:{},close(){},meta:async()=>null,
-            filter:async names=>{for(const n of names)emit('xml',n,'<'+n+'><mcc>250,262</mcc><key>PRIVATE</key></'+n+'>');},
+        const c=new Collector({telematicAvailability:async()=>'available',provisioningChannel:async emit=>({formats:{},close(){},meta:async()=>null,
+            filter:async names=>{for(const n of names)emit('xml',n,n==='prov'?'<prov><ota_reception_mode>joynr</ota_reception_mode><url>PRIVATE</url></prov>':
+                n==='trigger_service'?'<trigger_service enabled="false" allowed="true" userLoginRequired="false" appStartType="autostart"/>':'<'+n+'><mcc>250,262</mcc><key>PRIVATE</key></'+n+'>');},
             query:async()=>({errorInfo:'INVALID_EXPRESSION'})})},()=>{});
         c.start();await until(()=>!c.job);
         const comparison=require('../apps/atm_link/atm-provisioning').summary({d0ce:{currentProvId:'20210120-0900-9999-9999-00007'},d0d3:{state:'ok',writeState:'idle'}},{currentProvId:'20210120-0900-9999-9999-00003'});
         comparison.d0d3.tasu={events:2,pending:1,maxBytes:59};
-        const snapshot=Object.assign({},full,{provisioning:c.result,atmProvisioning:comparison});
+        const statusLesen=require('../apps/atm_link/status-lesen').safeReport(full.d26e,comparison,full.simEvidence);
+        const snapshot=Object.assign({},full,{provisioning:c.result,atmProvisioning:comparison,statusLesen});
         await s.open(snapshot,c.docs);await until(()=>s.status==='ready');
         assert.strictEqual((await get(s.url)).body.match(/href="([^"]+)"/)[1],'report.zip');
         const download=await new Promise((resolve,reject)=>{
@@ -90,18 +92,25 @@ async function run(){
         const verify=require('child_process').spawnSync(process.env.PYTHON||'python',['-c',[
             'import io,json,sys,zipfile,xml.etree.ElementTree as ET',
             'z=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read()))',
-            'assert z.testzip() is None and len(z.namelist())==5',
+            'assert z.testzip() is None and len(z.namelist())==7',
             'assert all(b"PRIVATE" not in z.read(n) for n in z.namelist())',
             's=json.loads(z.read("provisioning-status.json"))',
             'd=json.loads(z.read("diagnostics.json"))',
+            'assert d["statusLesen"]==json.loads(z.read("status-lesen.json")) and not d["statusLesen"]["privateData"]',
             'assert d["atmProvisioning"]==json.loads(z.read("atm-provisioning.json"))',
             'assert d["atmProvisioning"]["d0d3"]["tasu"]["maxBytes"]==59',
             'assert d["atmProvisioning"]["documents"]["ota"]=="notRead" and d["atmProvisioning"]["originalXmlRead"] is False',
             'assert d["atmProvisioning"]["comparison"]["current"]=="different"',
-            'assert d["provisioning"]==s and s["knownReceived"]==43 and len(d["history"])==120',
+            'm=json.loads(z.read("mgu-provisioning.json"))',
+            'assert m["diagnostics"]==s["diagnostics"] and len(m["sections"])==53',
+            'assert "prov" in m["sections"] and "trigger_service" in m["sections"]',
+            'assert m["diagnostics"]["prov"]["ota_reception_mode"]["value"]=="joynr"',
+            'assert m["diagnostics"]["trigger_service"]["userLoginRequired"]["value"] is False',
+            'assert m["diagnostics"]["ProvisioningTelematicECU"]["state"]=="available"',
+            'assert d["provisioning"]==s and s["knownReceived"]==53 and len(d["history"])==120',
             'j=json.loads(z.read("provisioning.json"))["sections"]',
             'x=ET.fromstring(z.read("provisioning.xml"))',
-            'assert len(j)==len(x)==43 and set(j)==set(a.attrib["name"] for a in x)',
+            'assert len(j)==len(x)==53 and set(j)==set(a.attrib["name"] for a in x)',
             'assert j["subscription_settings"]["data"]["mcc"]=="250,262"'
         ].join('\n')],{input:download.body});
         assert.strictEqual(verify.status,0,String(verify.stderr||verify.error));
@@ -112,8 +121,17 @@ async function run(){
         assert.strictEqual((await get(s.url+'report.zip')).status,404);
         assert.strictEqual((await get('http://'+s.host+stale+'report.zip')).status,404);
         assert.notStrictEqual(s.url.split('/r/')[1],url.split('/r/')[1]);
-        up=false;await until(()=>!s.url&&!tagged);assert.strictEqual(removed,3);
-        console.log('Report transfer OK: ZIP with 43 XML/JSON sections, full JSON, snapshot, 120/120 events, session rotation and Wi-Fi loss');
+        s.close();await until(()=>!tagged);
+        await s.open({statusOnly:true,privateData:true,history:[],utc:full.utc,statusLesen:{test:'PRIVATE'}});
+        await until(()=>s.status==='ready');
+        assert(s.expires<=Date.now()+120000);
+        assert((await get(s.url)).body.includes('VIN'));
+        const personal=await get(s.url+'report.json');
+        assert(personal.headers['content-disposition'].includes('ATM-Link-PRIVATE-'));
+        assert.strictEqual(JSON.parse(personal.body).statusLesen.test,'PRIVATE');
+        assert.strictEqual((await get(s.url+'report.zip')).status,404);
+        up=false;await until(()=>!s.url&&!tagged);assert.strictEqual(removed,4);assert(!s.body);
+        console.log('Report transfer OK: ZIP with 53 XML/JSON sections, full JSON, snapshot, 120/120 events, session rotation and Wi-Fi loss');
     }finally{s.close();await stop();}
 }
 run().catch(e=>{console.error(e);process.exit(1);});

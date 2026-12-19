@@ -28,8 +28,9 @@ function observe(t,key,v,ms){
     if(b[0]!==240||b[1]!==242||b[2]!==113||b[6]!==97){
         t.other++;return 'wait';
     }
+    const did=parseInt(key,16);
     if(n>=12 && !(b[9]===127&&b[10]===34) &&
-       !(b[9]===98&&b[10]===208&&b[11]===(key==='d0ce'?206:211))){
+       !(b[9]===98&&b[10]===(did>>>8)&&b[11]===(did&255))){
         t.other++;return 'wait';
     }
     if(n>limit||![b[7],b[8]].every(x=>Number.isInteger(x)&&x>=0&&x<=255)){

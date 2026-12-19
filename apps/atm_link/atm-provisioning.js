@@ -85,7 +85,7 @@ class Pair{
         this.result=Object.assign({state:reason,at:Date.now()},summary({d0ce:r,d0d3:r},metadata||{}));
         this.change();
     }
-    start(metadata,watch){
+    start(metadata,watch,readIdentity){
         const now=Date.now();
         if(this.job||(this.last!==null&&now>=this.last&&now-this.last<10000))return false;
         this.last=now;
@@ -95,7 +95,8 @@ class Pair{
             if(!active())return;
             clearTimeout(job.timer);this.job=null;
             const data=summary(pair,meta||{});
-            const ok=data.d0ce.state==='ok'&&data.d0d3.state==='ok'&&data.comparison.current!=='unavailable';
+            if(readIdentity)data.d25f=pair.d25f||{state:'skipped'};
+            const ok=(!readIdentity||data.d25f.state==='ok')&&data.d0ce.state==='ok'&&data.d0d3.state==='ok'&&data.comparison.current!=='unavailable';
             this.result=Object.assign({at:now,finishedAt:Date.now(),state:ok?'ok':
                 data.d0ce.state==='ok'||data.d0d3.state==='ok'?'partial':'failed'},data);
             this.change();
@@ -124,7 +125,12 @@ class Pair{
                 if(reader.job){this.change();return;}
                 job.reader=null;
                 const r=pair[key]=reader.result;
-                if(key==='d0ce'){complete();return;}
+                if(key==='d25f'){complete();return;}
+                if(key==='d0ce'){
+                    if(!readIdentity||require('./status-lesen').blocked(r))complete();
+                    else job.timer=setTimeout(()=>read('d25f'),350);
+                    return;
+                }
                 // getProvParameter clears otaDataCorrect. Get the tester status first.
                 if(r.writeState==='active'||(r.state!=='ok'&&!(r.state==='rejected'&&[0x11,0x31].includes(r.nrc)))){
                     pair.d0ce={state:'skipped',reason:r.writeState==='active'?'writeActive':r.state};

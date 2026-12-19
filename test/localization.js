@@ -68,7 +68,7 @@ function transport(handler){
                 assert.strictEqual(args.sourceAddress,242);assert.strictEqual(args.targetAddress,97);
                 assert.strictEqual(args.subroutineID,0);assert.strictEqual(args.udsDataLength,args.udsData.length);
                 const q=args.serviceID.toString(16)+args.udsData.toString('hex');
-                sent.push(q);assert(responses[q]||['22d26e','22d0d3','22d0ce'].includes(q));
+                sent.push(q);assert(responses[q]||['22d26e','22d0d3','22d0ce','22d25f'].includes(q));
                 return handler(q,rx);
             }};
     }}};
@@ -95,6 +95,7 @@ async function controllerTest(auto){
     const t=transport((q,rx)=>{
         if(auto==='occupied')return {TasuErrorEnum:'EXCLUSIVE_MODE_ACTIVE'};
         if(q==='22d26e')rx(frame(Buffer.concat([b('62d26e310004'),Buffer.from(privateId+'\x00310170987654321\x00')])));
+        else if(q==='22d25f')rx(frame(Buffer.concat([b('62d25f'),Buffer.from(privateId)])));
         else if(q==='22d0d3')rx(frame(Buffer.concat([b('62d0d3'),prefix,b('02')])));
         else if(q==='22d0ce')rx(frame(Buffer.concat([b('62d0ce'),prefix,Buffer.from('232003ATM02\0A\0B\0C\0'+privateId+'\0'+privateId+'\0\0\0'),b('ff')])));
         else rx(frame(responses[q]));
@@ -120,6 +121,28 @@ async function controllerTest(auto){
     try{
         const ctrl=require(path.join(base,'controller')).start(ctx);
         show(true);
+        if(auto==='statusPrivate'||auto==='statusSafe'){
+            await sleep(20);buttons.PAGE();assert.strictEqual(ctrl.state().page,18);
+            assert.strictEqual(t.sent.length,0);
+            if(auto==='statusPrivate'){
+                buttons.LINE();assert(!exported);assert.strictEqual(t.sent.length,0);buttons.LINE();
+            }else buttons.SAVE();
+            for(let i=0;!exported&&i<120;i++)await sleep(25);
+            assert.strictEqual(opens,1);assert.strictEqual(ctrl.state().page,5);
+            assert.deepStrictEqual(t.sent,['22d0d3','22d0ce','22d26e','22d25f']);
+            const full=auto==='statusPrivate',data=exported.statusLesen;
+            assert.strictEqual(data.privateData,full);
+            assert.strictEqual(data.jobs.D0CE.STAT.STAT_VIN_TEXT,full?'TESTCAR1234567890':'[redacted]');
+            assert.strictEqual(data.jobs.D0CE.STAT.STAT_CURRENT_PROV_ID_TEXT,testID);
+            assert.strictEqual(data.jobs.D0CE._REQUEST,'22 D0 CE');
+            assert.strictEqual(data.jobs.D25F.STAT.STAT_EUICC_ID_TEXT,full?privateId:'[redacted]');
+            assert.strictEqual(data.jobs.D26E._RESPONSE!==null,full);
+            assert.strictEqual(data.jobs.D0CE._RESPONSE!==null,full);
+            assert.deepStrictEqual(data.network310170.seenIn,['activeProfile']);
+            assert(!JSON.stringify(ctrl.state()).includes(privateId));
+            buttons.QR();assert.strictEqual(ctrl.state().page,18);
+            return;
+        }
         if(auto){
             await sleep(20);
             buttons.REPORT();buttons.QR();buttons.REPORT();buttons.SAVE();
@@ -150,14 +173,17 @@ async function controllerTest(auto){
                 assert.strictEqual(exported.simEvidence.checks.subscriptionNadVsProfile,'different');
                 assert.strictEqual(exported.simEvidence.codes.subscriber,'232003');
                 assert(!JSON.stringify(exported).includes('232031234567890'));
-                assert.strictEqual(exported.provisioning.knownReceived,43);
+                assert.strictEqual(exported.provisioning.knownReceived,53);
                 assert.strictEqual(exported.collection.steps.provisioning,'ok');
                 assert.strictEqual(exported.registration.b7f314.modemCause,'notExposed');
                 assert.strictEqual(exported.registration.b7f314.state,'stored');
                 assert.strictEqual(exported.registration.bmw.records[0].reason17F0,'0x08');
                 assert.strictEqual(exported.inbox.mguTrace.code,4);
                 assert.strictEqual(exported.subscription.context.download,3);
-                assert.deepStrictEqual(t.sent,['22d26e',...Object.keys(responses),'22d0d3','22d0ce']);
+                assert.deepStrictEqual(t.sent,['22d26e',...Object.keys(responses),'22d0d3','22d0ce','22d25f']);
+                assert.strictEqual(exported.statusLesen.jobs.D25F.JOB_STATUS,'POSITIVE');
+                assert.strictEqual(exported.statusLesen.jobs.D0CE.STAT.STAT_SMNC_TEXT,'003');
+                assert.strictEqual(exported.statusLesen.jobs.D0CE._RESPONSE,null);
                 assert.strictEqual(exported.atmProvisioning.comparison.current,'sameField');
                 assert.strictEqual(exported.atmProvisioning.d0ce.dasIdMatch.index,7);
                 assert.strictEqual(exported.atmProvisioning.d0ce.tasu.complete,1);
@@ -175,11 +201,13 @@ async function controllerTest(auto){
             if(auto==='ok'){
                 buttons.LINE();assert.strictEqual(ctrl.state().page,16);
                 assert.strictEqual(ctrl.state().frozenSim,frozen.simEvidence);
+                buttons.PAGE();assert.strictEqual(ctrl.state().page,17);
+                assert.strictEqual(ctrl.state().lastProvision,frozen.provisioning);
             }
             buttons.PAGE();assert.strictEqual(ctrl.state().page,0);
             return;
         }
-        for(let i=0;i<6;i++)buttons.PAGE();
+        for(let i=0;i<7;i++)buttons.PAGE();
         assert.strictEqual(ctrl.state().page,7);assert.strictEqual(t.sent.length,0);
         buttons.SAVE();
         for(let i=0;i<30&&ctrl.state().d26e.state!=='ok';i++)await sleep(20);
@@ -261,7 +289,7 @@ async function test(){
     cancel.batch.start();await sleep(80);cancel.batch.cancel();await sleep(400);
     assert.strictEqual(cancel.sent.length,1);assert.strictEqual(cancel.batch.result.state,'cancelled');
     await controllerTest();
-    for(const mode of ['ok','occupied','cancel'])await controllerTest(mode);
+    for(const mode of ['statusSafe','statusPrivate','ok','occupied','cancel'])await controllerTest(mode);
     console.log('One-button report: serial reads, QR retry, cancellation, cooldown, partial results OK');
     console.log('Localization: fixed reads, filters, snapshots, timeouts, partial results, privacy and cancellation OK');
 }

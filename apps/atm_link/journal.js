@@ -85,7 +85,7 @@ function events(rows){
 }
 function report(v,saved,history,now,d26e,localization,subscription,inbox,ntrm,atm){
     const rows=history.slice(-limit).map(r=>stamped(r,r.at));
-    return {app:'ATM Link',version:'1.15.0',utc:new Date(now).toISOString(),
+    return {app:'ATM Link',version:'1.17.0',utc:new Date(now).toISOString(),
         simEvidence:require('./sim-evidence').analyze(v,d26e,atm,now),
         current:stamped(v,v.at),d26e:d26e||{state:'idle'},events:events(rows),esim:v.esim||null,saved:saved?stamped(saved,saved.at):null,
         localization:localization||{state:'idle'},

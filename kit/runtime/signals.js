@@ -144,6 +144,7 @@ function atmRead(key){
     switch(key){
     case 'd0d3':return [0x22,0xd0,0xd3];
     case 'd0ce':return [0x22,0xd0,0xce];
+    case 'd25f':return [0x22,0xd2,0x5f];
     case 'd26e':return [0x22,0xd2,0x6e];
     case 'download':return [0x31,0x03,0xa0,0xef]; // requestRoutineResults only
     case 'switch':return [0x31,0x03,0xa0,0xee];
@@ -229,4 +230,36 @@ async function provisioningChannel(onData,active){
             query:expression=>call(()=>p.callMethod('getValueJSON',{expression},2200))};
     }catch(e){close();throw e;}
 }
-module.exports = { watch, atmStatusChannel, provisioningChannel };
+// Discovery only. No business methods, reads or writes on this proxy.
+async function telematicAvailability(active){
+    if(!someip)return 'noRuntime';
+    let cfg;
+    try{cfg=loadConfig('de.bmw.infotainment.telematic.ecall.ProvisioningTelematicECU');}
+    catch(e){return 'noConfig';}
+    let p,online=null;
+    try{
+        await nativeTick(async()=>{
+            if(!active())return;
+            p=await someip.buildProxy(cfg,'1');
+            if(active())await p.init();
+        });
+        if(!active()||!p)return 'cancelled';
+        if(typeof p.subscribeToAvailability==='function'){
+            try{await nativeTick(()=>active()&&p.subscribeToAvailability(v=>{
+                if(active()&&typeof v==='boolean')online=v;
+            }));}catch(e){/* older runtime may support only isAvailable */}
+        }
+        for(let i=0;i<16&&active();i++){
+            if(typeof p.isAvailable==='function'){
+                const v=await nativeTick(()=>active()?p.isAvailable():null);
+                if(typeof v==='boolean')online=v;
+            }
+            if(online===true)return 'available';
+            if(!p.isAvailable&&!p.subscribeToAvailability)break;
+            if(i<15)await new Promise(resolve=>setTimeout(resolve,100));
+        }
+        return online===false?'notSeen':'unknown';
+    }catch(e){return 'error';}
+    finally{if(p&&p.shutdown)nativeTick(()=>p.shutdown()).catch(()=>{});}
+}
+module.exports = { watch, atmStatusChannel, provisioningChannel, telematicAvailability };

@@ -37,12 +37,12 @@ function header(g,m){
     bars(g,30,51,32,5,C.cyan,C.line);
     text(g,'ATM LINK',87,50,189,34,C.white);
     g.fillRect(277,19,2,36,C.line);
-    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E','Локализация','Подписка SIM','Регистрация','Входящие SMS','Сети РФ','B7F314','NTRM / REG','ID Provisioning','Сверка SIM'][m.page],307,50,305,34,C.white);
-    const pos=m.page===5?16:m.page>5?m.page-1:m.page;
-    for(let i=0;i<17;i++)g.roundRect(614+13*i,32,10,7,3,i===pos?C.cyan:C.line);
+    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E','Локализация','Подписка SIM','Регистрация','Входящие SMS','Сети РФ','B7F314','NTRM / REG','ID Provisioning','Сверка SIM','Разделы MGU','STATUS_LESEN'][m.page],307,50,305,34,C.white);
+    const pos=m.page===5?18:m.page===18?1:m.page>5?m.page:m.page?m.page+1:0;
+    for(let i=0;i<19;i++)g.roundRect(614+13*i,32,10,7,3,i===pos?C.cyan:C.line);
     if(m.page>=6){
         text(g,'Только чтение',1120,47,319,28,C.cyan,'right');
-        text(g,m.page===16?(m.frozenSim?'Отчёт':'Сейчас')+'   /   Линия '+(m.frozenSim||v).line:m.page===15?'ATM2   /   MGU':m.page===14?'MGU   /   ATM2':m.page===13?'ATM2   /   Память событий':m.page===12?'Линия '+v.line+'   /   MCC 250':m.page===11?'ATM2   /   SMS':m.page===10?'Линия '+v.line+'   /   ATM2':m.page===9?'MGU   /   Provisioning':m.page===8?'ATM2   /   SIM':m.page===7?'Диагностика SIM':'Профили и модем',1560,47,403,28,C.soft,'right');
+        text(g,m.page===18?'ATM2   /   UDS 22':m.page===17?'Provisioning   /   ID7':m.page===16?(m.frozenSim?'Отчёт':'Сейчас')+'   /   Линия '+(m.frozenSim||v).line:m.page===15?'ATM2   /   MGU':m.page===14?'MGU   /   ATM2':m.page===13?'ATM2   /   Память событий':m.page===12?'Линия '+v.line+'   /   MCC 250':m.page===11?'ATM2   /   SMS':m.page===10?'Линия '+v.line+'   /   ATM2':m.page===9?'MGU   /   Provisioning':m.page===8?'ATM2   /   SIM':m.page===7?'Диагностика SIM':'Профили и модем',1560,47,403,28,C.soft,'right');
         return;
     }
     if(m.page===5){
@@ -135,7 +135,7 @@ function draw(g,m){
     g.clear(C.base);
     if(m.collection){progress(g,m);return;}
     header(g,m);
-    [summary,compare,sources,details,journal,exportQR,esim,atmProfiles,localization,subscription,registration,incoming,networks,simFault,registrationTrace,atmComparison,simCheck][m.page](g,m);
+    [summary,compare,sources,details,journal,exportQR,esim,atmProfiles,localization,subscription,registration,incoming,networks,simFault,registrationTrace,atmComparison,simCheck,provisioningScreen,statusScreen][m.page](g,m);
 }
 module.exports={draw,bars,faultPages};
 
@@ -185,7 +185,7 @@ function progress(g,m){
     const steps=[['network','Сеть и eSIM'],['d26e','Профили ATM2  /  D26E'],
         ['localization','Локализация, регистрация и ошибки ATM2'],
         ['subscription','Настройки подписки SIM'],['mguTrace','Статус трассировки MGU'],
-        ['provisioning','MGU  /  разделы XML и JSON'],['atmProvisioning','ATM2  /  D0D3, D0CE и сравнение ID с MGU']];
+        ['provisioning','MGU  /  53 раздела, режим OTA и доступность сервиса'],['atmProvisioning','ATM2  /  D0D3, D0CE, D25F и сравнение ID']];
     bars(g,30,51,32,5,C.cyan,C.line);
     text(g,'Полный отчёт',87,50,680,36,C.white);
     text(g,s.step===steps.length?'Сверка каталога MGU':'Шаг '+(s.step+1)+' из '+steps.length,1550,50,530,32,C.cyan,'right');
@@ -218,6 +218,11 @@ function exportQR(g,m){
         text(g,t.report&&t.report.provisioning?'ПОЛНЫЙ ОТЧЁТ  /  ZIP':'ДИАГНОСТИКА  /  JSON',68,145,1420,30,C.cyan);
         text(g,hint[0],68,226,1410,49,C.white);
         text(g,hint[1],68,300,1420,32,C.soft);
+        if(t.report&&t.report.statusOnly){
+            footer(g,m,s==='starting'?'Дождитесь QR-кода':'Нажмите «QR», чтобы вернуться к чтению',
+                'Проверьте точку доступа перед повторным сбором. Ответы не сохраняются на диске MGU.',C.warn);
+            return;
+        }
         footer(g,m,s==='starting'?'Дождитесь появления QR-кода':'Нажмите «QR» для повторной попытки',
             '«Линия» откроет сверку SIM и закроет доступ. «Экран» вернёт сводку.',C.cyan);
         return;
@@ -233,18 +238,31 @@ function exportQR(g,m){
             g.fillRect(x+start*n,y+j*n,(i-start)*n,n,'#000000');
         }
     }
+    if(t.report.statusOnly){
+        const r=t.report,full=r.privateData;
+        text(g,full?'Личный отчёт UDS':'Статусы ATM2',546,128,994,45,full?C.warn:C.cyan);
+        text(g,'Ответов 62   '+r.successful+' из 4     /     Скачано   '+t.downloads,546,179,995,30,C.white);
+        const names={subscriber:'IMSI NAD',nad:'NAD',activeProfile:'D26E',d0ce:'D0CE',mgu:'MGU'};
+        text(g,'310 / 170     '+(r.matched.length?r.matched.map(k=>names[k]).join('  ·  '):'Совпадений нет или данных мало'),546,229,988,30,C.soft);
+        g.roundRect(544,254,1000,99,16,C.panel);
+        text(g,full?'Файл может содержать VIN, IMEI и номера SIM.':'Личные идентификаторы скрыты.',568,295,950,30,full?C.warn:C.good);
+        text(g,full?'Не публикуйте файл и не пересылайте QR.':'Полные ответы доступны через «Линия» на экране чтения.',568,333,950,25,C.soft);
+        text(g,'Подключитесь к Wi-Fi автомобиля и скачайте JSON.',546,412,996,31,C.white);
+        text(g,'Осталось '+t.left+' с.    «QR» закроет доступ и вернёт к чтению.',546,470,996,27,C.cyan);
+        return;
+    }
     const auto=t.report.collection;
     text(g,auto?'Отчёт по Wi-Fi   ·   Полных ответов '+auto.ok+' из '+auto.total:'Полный отчёт по Wi-Fi',546,133,984,47,auto&&auto.state==='partial'?C.warn:C.white);
     text(g,'1. Подключите телефон к Wi-Fi автомобиля.',546,185,995,30,C.soft);
     const prov=t.report.provisioning;
     text(g,prov?'2. Сканируйте код и нажмите «Скачать отчёт ZIP».':'2. Сканируйте код и скачайте JSON. Для ZIP нажмите «Отчёт».',546,232,995,30,C.soft);
     g.roundRect(544,257,1000,90,16,C.panel);
-    text(g,(prov?'Разделов MGU   '+prov.received:'Записей в журнале   '+t.report.history.length)+'     /     Скачано   '+t.downloads,568,314,950,32,C.cyan);
+    text(g,(prov?'Разделов MGU   '+prov.knownReceived+' из '+prov.known:'Записей в журнале   '+t.report.history.length)+'     /     Скачано   '+t.downloads,568,314,950,32,C.cyan);
     text(g,'Ссылка действует ещё '+Math.ceil(t.left/60)+' мин.    «QR» закроет доступ.',546,398,990,32,C.good);
     const cv=t.report.atmProvisioning;
     const status=cv&&cv.comparison?{sameField:'Совпадение в поле D0CE',different:'Различаются',prefixOnly:'Совпали 29 символов',unavailable:'Нет данных для сравнения'}[cv.comparison.current]:null;
     text(g,status?'ID ATM2 и MGU   /   '+status:prov?(prov.received?'В ZIP есть XML, JSON и статус каждого раздела.':'MGU не вернул разделы. В ZIP есть диагностика и статус запросов.'):'Оставьте экран открытым до завершения загрузки.',546,444,995,27,C.soft);
-    text(g,'«Линия» откроет сверку SIM из отчёта и закроет доступ по QR.',546,485,995,25,C.muted);
+    text(g,prov?'«Линия» закроет QR и откроет SIM. Затем «Экран» покажет разделы MGU.':'«Линия» откроет сверку SIM и закроет доступ по QR.',546,485,995,25,C.muted);
 }
 
 function simCheck(g,m){
@@ -740,4 +758,61 @@ function registrationTrace(g,m){
         state==='different'?'Каталог отличается от изученного. Нужна проверка интерфейсов':
         state==='checking'?'Проверяем каталог интерфейсов MGU…':'Сверить каталог MGU не удалось',
         '«Снимок» проверяет статус трассировки MGU. Для точного кода нужна запись отказа из ATM2.',C.warn);
+}
+
+function provisioningScreen(g,m){
+    const r=m.lastProvision,d=r&&r.diagnostics, t=d&&d.trigger_service;
+    const counts=d&&d.counts, sections=d&&d.formatsBySection;
+    const service=d&&d.ProvisioningTelematicECU.state;
+    const labels={received:'Получено',empty:'Пусто',noResponse:'Нет ответа',format:'Ошибка формата',
+        limit:'Лимит',redacted:'Скрыто',conflict:'Расхождение',missing:'Нет поля',unrecognized:'Неизвестно',
+        available:'Доступен',notSeen:'Не обнаружен',unknown:'Не определено',timeout:'Нет ответа',
+        noConfig:'Нет описания',error:'Ошибка проверки',noRuntime:'Нет SOME/IP',notChecked:'Не проверен'};
+    function row(x,i,key,val,color){
+        const y=182+i*44;
+        text(g,key,x+25,y,416,27,C.soft);
+        text(g,val==null?'—':val,x+732,y,291,27,color||C.white,'right');
+    }
+    function field(x,i,k,f){
+        const v=f&&f.value, flag=typeof v==='boolean';
+        row(x,i,k,flag?(v?'Да':'Нет'):v!=null?v:f?labels[f.state]:null,
+            f&&f.state==='conflict'?C.warn:v==null?C.muted:C.cyan);
+    }
+    outline(g,30,760,'Получение OTA','MGU');
+    const n=counts&&counts.received;
+    row(30,0,'Разделов получено',r?n+' из '+r.known:null,n?C.cyan:C.muted);
+    row(30,1,'Секция prov',sections&&labels[sections.prov.state],sections&&sections.prov.state==='received'?C.good:C.muted);
+    field(30,2,'ota_reception_mode',d&&d.prov.ota_reception_mode);
+    row(30,3,'ProvisioningTelematicECU',labels[service],service==='available'?C.good:C.muted);
+    row(30,4,'Пустых ответов',counts&&counts.empty,C.soft);
+    outline(g,810,760,'Управление запуском','MGU');
+    row(810,0,'Секция trigger_service',sections&&labels[sections.trigger_service.state],
+        sections&&sections.trigger_service.state==='received'?C.good:C.muted);
+    field(810,1,'Включено',t&&t.enabled);
+    field(810,2,'Запуск разрешён',t&&t.allowed);
+    field(810,3,'Режим запуска',t&&t.appStartType);
+    field(810,4,'Требуется вход',t&&t.userLoginRequired);
+    footer(g,m,r?'Данные MGU на '+J.stamp(r.finishedAt)+'   ·   Обновление ATM2 не запускалось':'Нажмите «Отчёт» для проверки 53 разделов MGU',
+        r?'«QR» повторит сбор полного отчёта. Статус сервиса не подтверждает связь с сервером BMW.':
+        'После сканирования QR нажмите «Линия», затем «Экран», чтобы вернуться к результатам.',C.cyan);
+}
+
+function statusScreen(g,m){
+    const s=m.statusReads||{state:'idle',rows:{}},reading=s.state==='reading';
+    const labels={ok:'Прочитано',format:'Формат неизвестен',rejected:'Отказ',skipped:'Пропущено',
+        timeout:'Нет ответа',transport:'Ошибка канала',offline:'Нет связи',noInterface:'Нет интерфейса',
+        busy:'Занято',occupied:'Канал занят',unavailable:'Нет данных',noRecords:'Нет записей',partial:'Частично',empty:'Пусто'};
+    const rows=[['d0d3','Статус записи Provisioning'],['d0ce','Параметры Provisioning'],['d26e','Профили SIM'],['d25f','Идентификатор eUICC']];
+    for(let i=0;i<rows.length;i++){
+        const key=rows[i][0],y=81+77*i,done=s.rows[key],wait=reading&&s.key===key;
+        g.roundRect(30,y,1540,70,12,wait?C.line:i%2?C.panel:C.stripe);
+        text(g,'0'+(i+1),54,y+46,65,28,C.muted);
+        text(g,'ID;0x'+key.toUpperCase(),144,y+46,302,31,C.cyan);
+        text(g,rows[i][1],486,y+46,681,31,C.white);
+        text(g,wait?'Чтение…':labels[done]||'—',1536,y+46,363,28,wait?C.cyan:done==='ok'?C.good:done?C.warn:C.muted,'right');
+    }
+    footer(g,m,reading?(s.privateData?'Личный отчёт с полными ответами':'Чтение четырёх параметров ATM2'):
+        '«Снимок» — отчёт без личных номеров. Дважды «Линия» — полный ответ.',
+        reading?'«Экран» отменит сбор. После завершения откроется QR.':
+        'Личный файл содержит VIN и идентификаторы SIM. Сначала подключите телефон к Wi-Fi автомобиля.',reading?C.cyan:C.warn);
 }

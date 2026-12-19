@@ -1,10 +1,10 @@
 {
   "id": "atm_link",
-  "version": "1.15.0",
+  "version": "1.17.0",
   "title": "ATM Link",
   "loggingId": "ATML",
   "vendor": "custom",
-  "description": "Сверка SIM между NAD, активным профилем D26E, D0CE и Provisioning MGU. Результаты доступны по QR без номеров SIM.",
+  "description": "Чтение ATM2 по D0CE, D0D3, D26E и D25F. Сверка сети 310/170 с NAD и активным профилем. Отдельный локальный QR для полных ответов.",
   "mguHmi": [
     "ID7"
   ],
@@ -85,6 +85,10 @@
         "sendTasuResponse"
       ],
       "_optional": "ATM2 profile, routine result and fault reads"
+    },
+    "de.bmw.infotainment.telematic.ecall.ProvisioningTelematicECU": {
+      "_instances": "1",
+      "_optional": "ProvisioningTelematicECU availability"
     }
   },
   "screens": [

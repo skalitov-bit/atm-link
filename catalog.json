@@ -5,8 +5,8 @@
       "id": "atm_link",
       "kind": "app",
       "title": "ATM Link",
-      "version": "1.15.0",
-      "description": "Compare NAD, ATM2 D26E and D0CE with MGU provisioning without exporting subscriber identifiers.",
+      "version": "1.17.0",
+      "description": "Read four ATM2 status identifiers, compare home network codes and export a local UDS report.",
       "mguHmi": [
         "ID7"
       ],
@@ -14,17 +14,17 @@
       "icon": "atm_link.png",
       "iconSha256": "c35a3df0c62fa119dad0e0e3eb9a488e965f437854f905db001e5ddd00c4c5bd",
       "artifact": {
-        "name": "atm_link@1.15.0.tgz",
-        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.15.0/atm_link%401.15.0.tgz",
-        "size": 1079337,
-        "sha256": "9ed64033cff5e30a2c6ba09d41367a4a69cf63e1c1d57f45e8907fec99b7bd09"
+        "name": "atm_link@1.17.0.tgz",
+        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.17.0/atm_link%401.17.0.tgz",
+        "size": 1087572,
+        "sha256": "deba84926f93e551ca0e08b1cbd27fb28cf201bbd8bf1062e18e472461d61061"
       },
       "author": "skalitov-bit",
-      "highest": "1.15.0",
+      "highest": "1.17.0",
       "texts": {
         "ru": {
           "title": "ATM Link",
-          "description": "Сверка SIM между NAD, активным профилем D26E, D0CE и Provisioning MGU. Результаты доступны по QR без номеров SIM."
+          "description": "Чтение ATM2 по D0CE, D0D3, D26E и D25F. Сверка сети 310/170 с NAD и активным профилем. Отдельный локальный QR для полных ответов."
         }
       },
       "requires": {
@@ -54,7 +54,7 @@
       },
       "artifact": {
         "name": "atm-link-report@1.0.1.tgz",
-        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.15.0/atm-link-report%401.0.1.tgz",
+        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.17.0/atm-link-report%401.0.1.tgz",
         "size": 3319,
         "sha256": "54cf62582685c29fd89ca5d3662b5f568e66d1110332d0a62e42fca300e91d50"
       }

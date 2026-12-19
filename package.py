@@ -41,6 +41,9 @@ if catalog_path:
     assert 'SystemFunctionsInternalTasuInst1' in db['instanceIDs'][tasu]
     assert 'sendTasuRequest' in db['interfaces'][tasu]['methods']
     assert 'sendTasuResponse' in db['interfaces'][tasu]['events']
+    ecu='de.bmw.infotainment.telematic.ecall.ProvisioningTelematicECU'
+    if ecu in db['interfaces']:
+        assert db['interfaces'][ecu]['serviceId']==45212 and '1' in db['instanceIDs'][ecu]
     prov=db['interfaces'][schema['services']['Provisioning']['iface']]['methods']
     iface=db['interfaces'][schema['services']['Provisioning']['iface']]
     assert all('getter' in iface['fields'][f] for f in ['otaID','provisioningAttributes'])
@@ -77,6 +80,7 @@ with tarfile.open(fileobj=io.BytesIO(payload),mode='r:gz') as t:
     assert data('rhmiData/application.json')['application']['name']==ident
     assert member('rhmiData/variantGroups/Common/images/'+ident+'_icon.png')==icon
     m=data('manifest.json')['proxies']
+    assert m['de.bmw.infotainment.telematic.ecall.ProvisioningTelematicECU']=={'instances':'1'}
     for group in schema['services'].values():
         p=m[group['iface']]
         expected={f:'rs' for f in group['fields']}
@@ -139,7 +143,7 @@ toolData=buf.getvalue()
 verify_tool(root/'dist'/toolName)
 desc.update(author='skalitov-bit',highest=ver,texts={'ru':{'title':'ATM Link','description':spec['description']}},
     requires={component['id']:component['version']})
-desc['description']='Compare NAD, ATM2 D26E and D0CE with MGU provisioning without exporting subscriber identifiers.'
+desc['description']='Read four ATM2 status identifiers, compare home network codes and export a local UDS report.'
 tool={k:component[k] for k in ('id','title','kind','description','version','mguHmi','uninstallable','requires')}
 tool.update(author='skalitov-bit',highest=tool['version'],
     texts={'ru':{'title':tool['title'],'description':'Передача полного отчёта ATM Link по QR через точку доступа автомобиля.'}},
@@ -175,7 +179,7 @@ for item in catalog['components']:
 (root/'atm_link.png').write_bytes(icon)
 srcname=folder/('ATM-Link-'+ver+'-src.zip')
 with zipfile.ZipFile(srcname,'w',zipfile.ZIP_DEFLATED) as z:
-    paths=[root/s for s in ('BUILD.md','README.md','icon.js','package.py','verify_tool.py','test/check.js','test/provisioning.js','test/atm-provisioning.js','test/tasu.js','test/sim-evidence.js','SIM.md','sim-check.png','TASU.md','prg-review.json','ATM-Provisioning.md','test/signals.js','test/render.js','test/diagnostics.js','test/transfer.js','test/esim.js','test/d26e.js','test/localization.js','test/subscription.js','test/registration.js','test/dlt.js','test/inbox.js','test/networks.js','test/b7f314.js','B7F314.md','test/ntrm.js','NTRM.md','offline/ATM-Link-DLT.html','preview.png','report.png','diagnostics.png','catalog.json','atm_link.png')]
+    paths=[root/s for s in ('BUILD.md','README.md','icon.js','package.py','verify_tool.py','test/check.js','test/provisioning.js','test/status-lesen.js','status-lesen.png','test/prov-diagnostics.js','mgu-sections.png','test/atm-provisioning.js','test/tasu.js','test/sim-evidence.js','SIM.md','sim-check.png','TASU.md','prg-review.json','ATM-Provisioning.md','test/signals.js','test/render.js','test/diagnostics.js','test/transfer.js','test/esim.js','test/d26e.js','test/localization.js','test/subscription.js','test/registration.js','test/dlt.js','test/inbox.js','test/networks.js','test/b7f314.js','B7F314.md','test/ntrm.js','NTRM.md','offline/ATM-Link-DLT.html','preview.png','report.png','diagnostics.png','catalog.json','atm_link.png')]
     for top in [root/'kit',root/'apps',root/'native']:
         paths += [p for p in top.rglob('*') if p.is_file() and '__pycache__' not in p.parts]
     for p in sorted(paths):z.write(p,p.relative_to(root).as_posix())

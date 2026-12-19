@@ -1,4 +1,5 @@
 'use strict';
+const {diagnose,readMode}=require('./prov-diagnostics');
 const {sanitize,xml}=require('./prov-format');
 // ProvisioningAtm2 tag sets, DAS resources and ProvisioningJoynrHandler.
 // The ID7 catalog has no method to enumerate sections or request an original file.
@@ -9,7 +10,9 @@ const sections=Object.freeze([
     'remote_horn_blow','remote_charging_profile','remote_360','remote_engine_start','remote_valet_mode_control',
     'remote_observer','pinguin','carsharing_service','gps_xtra','mqtt_bridge','secure_time','ecall','push',
     'wifi','smart_connectivity_map','rtm','rs_play_protection','ews','wakeup_via_sos_button',
-    'firewall','dns','Firewall_Log'
+    'firewall','dns','Firewall_Log',
+    'prov','trigger_service','main_app','routing_table','x_call','ts_diagnostic_service',
+    'oapcontroller','oap-cdc-2018','cdc_jobmanager','dumm'
 ]);
 const formats=['xml','json','map','query'];
 const {identifier}=require('./atm-provisioning');
@@ -38,7 +41,9 @@ function documents(status,values){
         lines.push('  <section name="'+name+'" source="'+fromXML+'">'+xml(v[fromXML])+'</section>');
     }
     lines.push('</provisioning>');
-    return {xml:lines.join('\n')+'\n',json:JSON.stringify({source:'MGU',filtered:true,sections:json})+'\n'};
+    const details=JSON.stringify({source:'MGU',filtered:true,originalDocument:false,
+        diagnostics:status.diagnostics,sections:status.sections,formats:values});
+    return {details,xml:lines.join('\n')+'\n',json:JSON.stringify({source:'MGU',filtered:true,sections:json})+'\n'};
 }
 class Collector{
     constructor(signals,change,timing){
@@ -57,7 +62,7 @@ class Collector{
         for(const n of sections)s.sections[n]={state:'noResponse'};
         const job=this.job={};
         const active=()=>this.job===job;
-        let channel,used=0,events=0;
+        let channel,used=0,events=0,availability='notChecked';
         const values=Object.create(null),counts=Object.create(null);
         const finish=job.finish=reason=>{
             if(!active())return;
@@ -85,6 +90,7 @@ class Collector{
             s.knownReceived=knownReceived;s.usable=usable;
             s.state=s.received?(knownReceived===s.known&&usable===s.received&&!s.limited?'ok':'partial'):
                 reason==='complete'?'noData':reason;
+            s.diagnostics=diagnose(s,values,availability);
             this.docs=documents(s,values);
             this.change();
         };
@@ -116,8 +122,21 @@ class Collector{
             if(entry[fmt]!=='received')entry[fmt]=obj.state;
         }
         job.deadline=setTimeout(()=>finish('timeout'),this.timing.limit);
+        const discover=async()=>{
+            if(!this.signals||typeof this.signals.telematicAvailability!=='function')return;
+            let pending=true,timer;
+            availability='timeout';
+            try{
+                const result=await Promise.race([
+                    this.signals.telematicAvailability(()=>active()&&pending),
+                    new Promise(resolve=>{timer=setTimeout(()=>resolve('timeout'),2800);})
+                ]);
+                if(active())availability=result;
+            }catch(e){availability='error';}
+            finally{pending=false;clearTimeout(timer);}
+        };
         const run=async()=>{
-            if(!this.signals||typeof this.signals.provisioningChannel!=='function')return finish('noInterface');
+            if(!this.signals||typeof this.signals.provisioningChannel!=='function')return 'noInterface';
             channel=await this.signals.provisioningChannel(receive,active);
             if(!active()){channel.close();return;}
             s.formats=channel.formats;
@@ -157,6 +176,7 @@ class Collector{
             }
             // An unsupported expression can invalidate an entire batch. Only retry
             // missing sections after both filters, within the same overall deadline.
+            await readMode(channel,active,s,values);
             for(const name of retry){
                 if(!active())return;
                 if(values[name])continue;
@@ -170,9 +190,9 @@ class Collector{
                     else{row.query='unavailable';break;}
                 }catch(e){if(active())row.query='unavailable';break;}
             }
-            finish('complete');
+            return 'complete';
         };
-        run().catch(()=>finish('unavailable'));
+        Promise.all([run().catch(()=>'unavailable'),discover()]).then(result=>finish(result[0]));
         return true;
     }
 }

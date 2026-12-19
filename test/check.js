@@ -22,7 +22,7 @@ function unit() {
         for(const f of a.fields)eq(p.attributes[f],'rs');
         eq(p.methods||[],a.name==='Provisioning'?['getValueJSON','setFilterForProvisioningData','getValue']:[]);
     }
-    eq(Object.keys(spec.signals).length,8);
+    eq(Object.keys(spec.signals).length,9);
     eq(manifest.proxies['de.bmw.infotainment.systemfunctions.diagnostics.job.SysInfra.DiagSysInfraLogTrace'].methods,['StatusInternalTrace']);
     eq(m.parse('registerState',{registerStateStructure:{circuitSwitchedNetworkRegisterState:{value:0},packetSwitchedNetworkRegisterState:'REGISTRATION_DENIED'}}),{cs:0,ps:3});
     eq(m.parse('registerState',{value:[{packetSwitchedNetworkRegisterState:1}]}).ps,1);
@@ -79,7 +79,7 @@ async function live(){
     hu.feed(m.services.RemoteServices.iface,'lscSwitch',1);
     await click('SAVE');const first=ctrl.readSaved(savePath);
     eq(first.line,2);eq(first.data,0);eq(first.operator,'Demo');eq(first.send,1);eq(first.profile,3);
-    await click('PAGE');await click('PAGE');await click('PAGE');
+    await click('PAGE');await click('PAGE');await click('PAGE');await click('PAGE');
     const history=path.join(area,'atm-link-history.json');
     await click('PAGE');await click('PAGE');
     const sel=m.services.SimProfileSelector.iface;

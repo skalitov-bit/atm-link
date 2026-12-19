@@ -43,12 +43,12 @@ function adapter(){
     return {signals:mod.exports,filters,methods,callbacks,seen};
 }
 async function main(){
-    assert.strictEqual(new Set(sections).size,43);
+    assert.strictEqual(new Set(sections).size,53);
     const a=adapter(),c=new Collector(a.signals,()=>{},timing);
     assert(c.start());assert(!c.start());await until(c);await wait(20);
-    assert.deepStrictEqual(a.filters.flat(),Array.from(sections));assert.deepStrictEqual(a.filters.map(g=>g.length),[40,3]);
-    assert.deepStrictEqual(a.methods,['setFilterForProvisioningData','getValueJSON','setFilterForProvisioningData','getValueJSON','getValueJSON','getValueJSON']);
-    assert.strictEqual(a.seen.shutdown,1);
+    assert.deepStrictEqual(a.filters.flat(),Array.from(sections));assert.deepStrictEqual(a.filters.map(g=>g.length),[40,13]);
+    assert.deepStrictEqual(a.methods,['setFilterForProvisioningData','getValueJSON','setFilterForProvisioningData','getValueJSON',...Array(14).fill('getValueJSON')]);
+    assert.strictEqual(a.seen.shutdown,2);
     const r=c.result;
     assert.strictEqual(r.metadata.otaID,id);assert.strictEqual(r.metadata.smnc,'003');
     assert.strictEqual(r.knownReceived,7);assert.strictEqual(r.received,8);assert.strictEqual(r.state,'partial');
@@ -80,6 +80,6 @@ async function main(){
     assert.strictEqual(slow.result.state,'cancelled');assert.strictEqual(slow.docs,null);assert.strictEqual(closed,1);
     slow.start();await until(slow);assert.strictEqual(slow.result.state,'timeout');
     resolve({close(){closed++;}});await wait(10);assert.strictEqual(closed,2);
-    console.log('Provisioning: packaged adapter, 40+3, XML, JSON, map, fallback, filtering, limits, timeout and cancellation OK');
+    console.log('Provisioning: packaged adapter, 40+13, XML, JSON, map, fallback, filtering, limits, timeout and cancellation OK');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

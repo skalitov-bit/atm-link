@@ -47,7 +47,7 @@ function errorState(code){
 function receive(v,key){
     key=key||'d26e';
     const prov=key==='d0ce'||key==='d0d3';
-    const sid=key==='d26e'||prov?0x22:(key==='download'||key==='switch')?0x31:0x19;
+    const sid=key==='d26e'||key==='d25f'||prov?0x22:(key==='download'||key==='switch')?0x31:0x19;
     if(!v)return null;
     const failure=errorState(v.errorCode);
     if(failure)return failure;
@@ -59,6 +59,10 @@ function receive(v,key){
     if(b[9]===0x7f&&b[10]===sid){
         if(b.length!==12)return {state:'format'};
         return b[11]===0x78?null:{state:'rejected',nrc:b[11]};
+    }
+    if(key==='d25f'){
+        if(b[9]!==0x62||b[10]!==0xd2||b[11]!==0x5f)return null;
+        return require('./status-lesen').euicc(b.slice(12));
     }
     if(prov){
         if(b[9]!==0x62||b[10]!==0xd0||b[11]!== (key==='d0ce'?0xce:0xd3))return null;
@@ -73,7 +77,8 @@ function receive(v,key){
     return decode(b.slice(12));
 }
 class Reader{
-    constructor(signals,change,key){
+    constructor(signals,change,key,record){
+        this.record=record;
         this.key=key||'d26e';
         this.signals=signals;this.change=change;
         this.result={state:'idle'};this.job=null;this.last=null;
@@ -95,12 +100,17 @@ class Reader{
                 job.tasu.elapsedMs=Math.max(0,at-job.begin);
                 this.result.tasu=job.tasu;
             }
+            if(job.tasu&&r.state!=='cancelled'){
+                const row=require('./status-lesen').record(this.key,this.result,job.reply,!!this.record);
+                if(this.record)this.record(row);
+            }
+            job.reply=null;
             this.change();
         };
         const send=()=>{
             if(this.job!==job||!job.channel||job.sent||!job.available)return;
             job.sent=true;
-            if(this.key==='d0ce'||this.key==='d0d3'){
+            if(['d0ce','d0d3','d26e','d25f'].includes(this.key)){
                 job.begin=Date.now();
                 job.tasu=transport.start();
             }
@@ -134,7 +144,14 @@ class Reader{
                         return;
                     }
                 }
-                const r=receive(v,this.key);if(r)finish(r);
+                const r=receive(v,this.key);
+                if(r){
+                    if(job.tasu){
+                        const raw=v.udsResponse;
+                        job.reply=Buffer.from(raw.data||raw).slice(9);
+                    }
+                    finish(r);
+                }
             }catch(e){finish({state:'format'});}
         },a=>{
             if(this.job!==job)return;

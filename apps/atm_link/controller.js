@@ -31,7 +31,7 @@ function start(ctx) {
     const probe=new (require('./subscription').Probe)(()=>{dirty=true;});
     const provision=new (require('./provisioning').Collector)(ctx.signals,()=>{dirty=true;});
     const atmProv=new (require('./atm-provisioning').Pair)(ctx.signals,()=>{dirty=true;});
-    let frozenSim=null,report=null,qr=null,qrValue='',lastStatus='',lastCount=0;
+    let lastProvision=null,frozenSim=null,report=null,qr=null,qrValue='',lastStatus='',lastCount=0;
     function sample(now){
         const a=model.view(now,1),b=model.view(now,2);
         if(a.home||a.counts.Telephone1||(!b.counts.Telephone2&&a.fields&&!journal.last[2]))journal.observe(a,now);
@@ -46,7 +46,7 @@ function start(ctx) {
         report=J.report(v,saved,journal.rows,now,reader.result,batch.result,probe.result,inbox.summary(),catalog.summary(),atmProv.result);
         report.downloadReadings=batch.observations.slice();
         if(atmProv.result.comparison)report.atmProvisioning=atmProv.result;
-        if(collection){report.collection=collection;report.provisioning=provision.result;}
+        if(collection){report.statusLesen=require('./status-lesen').safeReport(reader.result,atmProv.result,report.simEvidence);lastProvision=provision.result;report.collection=collection;report.provisioning=provision.result;}
         share.open(report,provision.docs);
     }
     let saved=readSaved(file),chosen=0,profilePage=0,page=0,visible=false,init=false;
@@ -54,9 +54,22 @@ function start(ctx) {
     function show(s){note=s;noteUntil=Date.now()+5500;dirty=true;}
     // Use the existing foreground heartbeat. One reader owns the transport at
     // a time. Never start a second request from a completion callback.
+    const statusApi=require('./status-lesen');
+    const statusReads=new statusApi.StatusReads(ctx.signals,()=>{dirty=true;},(results,raw)=>{
+        const now=Date.now(),v=model.view(now,chosen,health);
+        const simEvidence=require('./sim-evidence').analyze(v,results.d26e,results,now);
+        const statusLesen=statusApi.summary(results,simEvidence,raw);
+        // Keep private frames only in the short-lived local download, never in the UI model.
+        report={app:'ATM Link',version:'1.17.0',utc:new Date(now).toISOString(),
+            history:[],simEvidence,statusOnly:true,privateData:!!raw,
+            matched:statusLesen.network310170.seenIn,
+            successful:Object.keys(statusLesen.jobs).filter(k=>statusLesen.jobs[k].JOB_STATUS==='POSITIVE').length};
+        page=5;dirty=true;share.open(Object.assign({},report,{statusLesen}));
+        render(true);
+    });
     const checks=[reader,batch,probe,inbox,provision,atmProv],keys=['network','d26e','localization','subscription','mguTrace','provisioning','atmProvisioning'];
     let run=null;
-    function busy(){return checks.some(c=>c.job||c.running);}
+    function busy(){return !!statusReads.job||checks.some(c=>c.job||c.running);}
     function advance(now){
         if(!run)return;
         if(provision.job&&run.received!==provision.result.received){run.received=provision.result.received;dirty=true;}
@@ -97,7 +110,7 @@ function start(ctx) {
         const delay=c.last!==null&&now>=c.last?Math.max(0,c.last+10000-now):0;
         s.wait=Math.ceil(delay/1000);dirty=true;
         if(delay)return;
-        s.started=c===atmProv?atmProv.start(provision.result.metadata):c===probe?probe.start(subs.Provisioning1,model.view(now,1),reader.result,batch.result,journal.rows):c.start();
+        s.started=c===atmProv?atmProv.start(provision.result.metadata,null,true):c===probe?probe.start(subs.Provisioning1,model.view(now,1),reader.result,batch.result,journal.rows):c.start();
     }
     function cancelRun(){
         run=null;
@@ -112,7 +125,7 @@ function start(ctx) {
                 qrValue=value;
             }
         }
-        return {now,frozenSim,v:model.view(now,run&&run.line||chosen,health),collection:run,atmProvisioning:atmProv.result,page:page,profilePage:profilePage,d26e:reader.result,localization:batch.result,subscription:probe.result,inbox:inbox.summary(),ntrm:catalog.summary(),rows:journal.rows,failed:journal.failed,
+        return {now,frozenSim,lastProvision,statusReads:statusReads.status,v:model.view(now,run&&run.line||chosen,health),collection:run,atmProvisioning:atmProv.result,page:page,profilePage:profilePage,d26e:reader.result,localization:batch.result,subscription:probe.result,inbox:inbox.summary(),ntrm:catalog.summary(),rows:journal.rows,failed:journal.failed,
             transfer:{qr:share.url?qr:null,report:report,status:share.status,downloads:share.downloads,
                left:Math.max(0,Math.ceil((share.expires-now)/1000))},saved:saved,chosen:chosen,health:health,note:now<noteUntil?note:''};
     }
@@ -143,14 +156,36 @@ function start(ctx) {
             if(k==='PAGE'){cancelRun();show('Сбор отменён');}
             render(true);return;
         }
+        if(page===18){
+            if(statusReads.job){
+                if(k==='PAGE'){statusReads.cancel();show('Чтение отменено');}
+                render(true);return;
+            }
+            if(k==='LINE'||k==='SAVE'||k==='QR'){
+                if(busy()){show('Дождитесь текущей проверки');render(true);return;}
+                if(k==='LINE'&&!confirm){
+                    pending=k;deadline=now+5500;
+                    show('Ещё раз «Линия» для выдачи VIN, IMEI и номеров SIM по QR');
+                }else{
+                    stopShare();refresh();
+                    if(!statusReads.start(k==='LINE'))show('Между проверками должно пройти 10 секунд');
+                }
+                render(true);return;
+            }
+            if(k==='REMOVE'){statusReads.reset();render(true);return;}
+        }
+        if(page===5&&report&&report.statusOnly&&k!=='REPORT'){
+            stopShare();page=k==='PAGE'?0:18;profilePage=0;render(true);return;
+        }
         if(page===5&&k==='LINE'&&report){
             frozenSim=report.simEvidence;
             stopShare();page=16;profilePage=0;render(true);return;
         }
         if(page===16)frozenSim=null;
-        if(k==='REPORT'){
+        if(page===17&&k==='LINE'){show('Разделы MGU общие для обеих линий');render(true);return;}
+        if(k==='REPORT'||(page===17&&(k==='SAVE'||k==='QR'))){
             if(busy()){show('Дождитесь текущей проверки');render(true);return;}
-            stopShare();page=0;profilePage=0;
+            stopShare();lastProvision=null;page=0;profilePage=0;
             checks.forEach(c=>c.reset());
             catalog.start();
             run={start:now,step:0,results:{}};
@@ -225,7 +260,7 @@ function start(ctx) {
         }
         if(k==='PAGE'){
             if(page===5){stopShare();page=0;}
-            else {if(page===7)reader.cancel();if(page===8||page===10||page===12||page===13)batch.cancel();if(page===9)probe.cancel();if(page===11||page===14)inbox.cancel();if(page===15)atmProv.cancel();page=page===4?6:page===16?0:page+1;
+            else {if(page===7)reader.cancel();if(page===8||page===10||page===12||page===13)batch.cancel();if(page===9)probe.cancel();if(page===11||page===14)inbox.cancel();if(page===15)atmProv.cancel();page=page===0?18:page===18?1:page===4?6:page===17?0:page+1;
                 if(page===14)catalog.start();}
             profilePage=0;
         }else if(page===5){
@@ -320,7 +355,7 @@ function start(ctx) {
         if(!on){
             if(run)cancelRun();
             sample(Date.now());journal.flush(Date.now(),true);
-            stopShare();atmProv.reset();reader.reset();batch.reset();probe.reset();inbox.reset();catalog.cancel();if(page===5)page=0;
+            lastProvision=null;statusReads.reset();stopShare();atmProv.reset();reader.reset();batch.reset();probe.reset();inbox.reset();catalog.cancel();if(page===5)page=0;
         }
         require('./sim-evidence').reset();
         frozenSim=null;visible=on;pending='';note='';model.reset();journal.reset();profilePage=0;

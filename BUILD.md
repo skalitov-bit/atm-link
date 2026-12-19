@@ -10,6 +10,7 @@ node test/signals.js
 node test/esim.js
 node test/sim-evidence.js
 node test/d26e.js
+node test/status-lesen.js
 node test/localization.js
 node test/subscription.js
 node test/registration.js
@@ -20,6 +21,7 @@ node test/b7f314.js
 node test/ntrm.js
 node test/diagnostics.js
 node test/provisioning.js
+node test/prov-diagnostics.js
 node test/atm-provisioning.js
 node test/tasu.js
 node test/transfer.js
@@ -27,7 +29,7 @@ node test/render.js
 python package.py
 ```
 
-Команда сборки создаёт `dist/atm_link@1.15.0.tgz`. Именно его использует USB-каталог в `release`. Для установки требуется MGU Store с поддержкой предоставления oap-sdk. Отдельный вспомогательный архив .mgu из build.py не нужен.
+Команда сборки создаёт `dist/atm_link@1.17.0.tgz`. Именно его использует USB-каталог в `release`. Для установки требуется MGU Store с поддержкой предоставления oap-sdk. Отдельный вспомогательный архив .mgu из build.py не нужен.
 
 Для проверки совместимости с конкретной версией установите переменную окружения MGU_SOMEIP_CATALOG в путь к имеющейся локальной копии someip-interfaces.json перед сборкой. Если переменная задана, package.py проверяет наличие и тип каждого поля, регистрации уведомлений, имена экземпляров, а также значения перечислений. При смене версии каталога сначала проверьте модель данных. В общедоступный исходный архив каталог автомобиля и SDK не включены.
 
@@ -39,7 +41,7 @@ python package.py
 
 Тест atm-provisioning.js проверяет форматы D0D3 и D0CE, порядок запросов, сравнение ID, защиту личных данных и отмену. В localization.js оба запроса проходят через имитацию транспорта, в transfer.js дополнительно сверяется пятый файл ZIP с полным JSON. См. [разбор ATM2](ATM-Provisioning.md).
 
-Тест provisioning.js использует адаптер собранного пакета и макет сервиса MGU. Проверяются группы из 40 и 3 разделов, оба формата, резервное чтение, фильтрация, отмена и тайм-аут. В transfer.js проверяются загрузка ZIP по HTTP, CRC, XML и JSON с помощью стандартной библиотеки Python. Если команда Python отличается от `python`, задайте переменную PYTHON.
+Тест provisioning.js использует адаптер собранного пакета и макет сервиса MGU. Проверяются группы из 40 и 13 разделов, оба формата, резервное чтение, фильтрация, отмена и тайм-аут. В transfer.js проверяются загрузка ZIP по HTTP, CRC, XML и JSON с помощью стандартной библиотеки Python. Если команда Python отличается от `python`, задайте переменную PYTHON.
 
 Для независимого чтения QR из отрисованных кадров задайте JSQR абсолютным путём к модулю jsQR. test/transfer.js выполняет обмен с настоящим клиентом и службой на loopback с имитацией сети автомобиля и сетевого фильтра. С JSQR он считывает ссылку из кадра, скачивает файл и сверяет 120 записей с оригиналом.
 

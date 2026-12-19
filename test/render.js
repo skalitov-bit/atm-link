@@ -152,3 +152,19 @@ view.frozenSim={line:1,state:'different',active:'single',
     checks:{subscriberVsNad:'same',subscriberVsMgu:'different',subscriptionNadVsProfile:'different',
         cardNadVsProfile:'unavailable',cardD0ceVsProfile:'different'}};
 png('sim-check',view);
+
+{
+view.page=17;png('mgu-empty',view);
+const diag=require('../apps/atm_link/prov-diagnostics').diagnose;
+const rows={prov:{state:'received'},trigger_service:{state:'received'}};
+for(let i=0;i<51;i++)rows['fixture'+i]={state:i<4?'received':'empty'};
+view.lastProvision={known:53,finishedAt:now,diagnostics:diag({sections:rows,formats:{}},
+    {prov:{xml:{ota_reception_mode:'joynr'}},trigger_service:{xml:{'@enabled':'true','@allowed':'true','@appStartType':'autostart','@userLoginRequired':'false'}}},'available')};
+png('mgu-sections',view);
+view.lastProvision.diagnostics.ProvisioningTelematicECU.state='noConfig';
+view.lastProvision.diagnostics.prov.ota_reception_mode={state:'conflict',value:null};
+png('mgu-conflict',view);
+}
+
+view.page=18;view.statusReads={state:'idle',rows:{}};png('status-lesen',view);
+view.statusReads={state:'reading',privateData:true,key:'d0ce',rows:{d0d3:'ok'}};png('status-progress',view);
