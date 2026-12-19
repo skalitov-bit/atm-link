@@ -136,7 +136,9 @@ view.localization.info.matches[0].status=47;png('b7-current',view);
 view.page=15;png('atm-ids-empty',view);
 view.atmProvisioning={state:'ok',d0ce:{state:'ok',currentProvId:'20210120-0900-9999-9999-00007',ecu:'ATM02',smcc:'232',smnc:'003',dasIdMatch:{index:7}},
     d0d3:{state:'ok',idState:'empty',writeState:'idle'},mgu:{currentProvId:'20250212-1700-0000-0000-00003',otaID:'12345678-9abc-4def-8123-456789012345',ecu:'MGU',smcc:'232',smnc:'003'},comparison:{current:'different',ota:'different'}};
-png('atm-ids',view);
+  view.atmProvisioning.d0d3.tasu={events:1,pending:0,shortFrames:0};
+  view.atmProvisioning.d0ce.tasu={events:3,pending:1,shortFrames:1};
+  png('atm-ids',view);
 view.page=14;
 for(const state of ['matched','different','unavailable','checking']){
     view.ntrm=require('../apps/atm_link/ntrm').summary(state);

@@ -63,6 +63,7 @@ function summary(pair,meta){
         if(meta[k]!==undefined)mgu[k]=meta[k];
     }
     return {source:'ATM2',address:'0x61',originalXmlRead:false,fieldWidth:29,d0ce:left,d0d3:status,mgu,
+        documents:{ota:'notRead',das:'notRead',reason:'noDocumentReaderInReviewedInterface'},
         comparison:{current:compare(left.currentProvId,mgu.currentProvId),
             ota:compare(left.currentProvId,mgu.otaID),tester:compare(left.currentProvId,status.currentProvId)}};
 }

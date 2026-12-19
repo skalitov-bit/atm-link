@@ -1,4 +1,5 @@
 'use strict';
+const transport=require('./tasu-observer');
 // CacheValueManagement.buildSimProfileDataForEDIABAS (018.003.020).
 // Consume both subscriber fields in memory. Do not retain bytes or text from the response.
 function decode(b){
@@ -50,7 +51,7 @@ function receive(v,key){
     const failure=errorState(v.errorCode);
     if(failure)return failure;
     const raw=v.udsResponse,bytes=raw&&raw.data?raw.data:raw;
-    if(!bytes||!Number.isInteger(bytes.length)||bytes.length<9||bytes.length>4096)return null;
+    if(!bytes||!Number.isInteger(bytes.length)||bytes.length<9||bytes.length>(prov?transport.limit:4096))return null;
     const b=Buffer.from(bytes);
     if(b[0]!==0xf0||b[1]!==0xf2||b[2]!==0x71||b[6]!==0x61)return null;
     if(b.readUInt16BE(7)!==b.length-9||b.length<12)return {state:'format'};
@@ -87,12 +88,21 @@ class Reader{
             this.job=null;
             clearTimeout(job.timer);
             if(job.channel)job.channel.close();
-            this.result=Object.assign({at:Date.now()},r);
+            const at=Date.now();
+            this.result=Object.assign({at},r);
+            if(job.tasu){
+                job.tasu.elapsedMs=Math.max(0,at-job.begin);
+                this.result.tasu=job.tasu;
+            }
             this.change();
         };
         const send=()=>{
             if(this.job!==job||!job.channel||job.sent||!job.available)return;
             job.sent=true;
+            if(this.key==='d0ce'||this.key==='d0d3'){
+                job.begin=Date.now();
+                job.tasu=transport.start();
+            }
             clearTimeout(job.timer);
             job.timer=setTimeout(()=>finish({state:'timeout'}),this.key==='d0ce'?9000:6500);
             this.result={state:'reading'};this.change();
@@ -106,7 +116,25 @@ class Reader{
         job.timer=setTimeout(()=>finish({state:'offline'}),5000);
         Promise.resolve().then(()=>this.signals.atmStatusChannel(v=>{
             if(this.job!==job||!job.sent)return;
-            try{const r=receive(v,this.key);if(r)finish(r);}catch(e){finish({state:'format'});}
+            try{
+                if(job.tasu){
+                    const failure=errorState(v&&v.errorCode);
+                    if(failure){finish(failure);return;}
+                    const ms=Math.max(0,Date.now()-job.begin);
+                    const action=transport.observe(job.tasu,this.key,v,ms);
+                    if(action==='wait')return;
+                    if(action==='format'){finish({state:'format'});return;}
+                    if(action==='pending'){
+                        if(!job.extended){
+                            job.extended=true;
+                            clearTimeout(job.timer);
+                            job.timer=setTimeout(()=>finish({state:'timeout'}),Math.max(1,15000-ms));
+                        }
+                        return;
+                    }
+                }
+                const r=receive(v,this.key);if(r)finish(r);
+            }catch(e){finish({state:'format'});}
         },a=>{
             if(this.job!==job)return;
             job.available=a;

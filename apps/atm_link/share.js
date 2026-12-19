@@ -3,11 +3,11 @@
 const hotspot=require('./share-network');
 function page(count,p,hasZip){
     const summary=p?'<p>Provisioning · '+p.knownReceived+' из '+p.known+' известных разделов. Разделов с открытыми значениями — '+p.usable+'. Скрыто полей — '+p.redacted+'.</p>'+
-        (hasZip?'<a download href="report.zip">Скачать отчёт ZIP</a><p>Сравнение ID ATM2 и MGU находится в atm-provisioning.json. XML и JSON разделов получены через MGU. Исходных файлов OTA и DAS блока ATM2 в архиве нет.</p>':'<p>Ошибка создания ZIP. Диагностика доступна отдельно.</p>'):'';
+        (hasZip?'<a download href="report.zip">Скачать отчёт ZIP</a><p>В atm-provisioning.json находятся ID и статистика ответов InternalTasu. XML и JSON разделов получены через MGU. Исходных файлов OTA и DAS блока ATM2 в архиве нет.</p>':'<p>Ошибка создания ZIP. Диагностика доступна отдельно.</p>'):'';
 
     return '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
       '<title>ATM Link · Диагностика</title><style>body{background:#071423;color:white;font:18px/1.5 system-ui;margin:10vh auto;max-width:28em;padding:24px}b{color:#52d9ff}a{display:block;color:#071423;background:#52d9ff;padding:16px;border-radius:12px;text-align:center;text-decoration:none;font-weight:bold}p{color:#bfd1e7}</style>'+
-      '<b>ATM LINK &nbsp; / &nbsp; 1.13.1</b><h1>Отчёт о связи</h1><p>Показания сети и eSIM на момент открытия QR, сохранённый снимок и журнал. Записей в журнале — '+count+'.</p>'+
+      '<b>ATM LINK &nbsp; / &nbsp; 1.14.0</b><h1>Отчёт о связи</h1><p>Показания сети и eSIM на момент открытия QR, сохранённый снимок и журнал. Записей в журнале — '+count+'.</p>'+
       summary+'<a download href="report.json">Скачать диагностику JSON</a><p>В отчёте есть время и коды сетей. Передавайте файл только тем, кому доверяете. Оставьте экран QR открытым до завершения загрузки.</p></html>';
 }
 class Share{

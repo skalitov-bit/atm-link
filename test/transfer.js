@@ -74,6 +74,7 @@ async function run(){
             query:async()=>({errorInfo:'INVALID_EXPRESSION'})})},()=>{});
         c.start();await until(()=>!c.job);
         const comparison=require('../apps/atm_link/atm-provisioning').summary({d0ce:{currentProvId:'20210120-0900-9999-9999-00007'},d0d3:{state:'ok',writeState:'idle'}},{currentProvId:'20210120-0900-9999-9999-00003'});
+        comparison.d0d3.tasu={events:2,pending:1,maxBytes:59};
         const snapshot=Object.assign({},full,{provisioning:c.result,atmProvisioning:comparison});
         await s.open(snapshot,c.docs);await until(()=>s.status==='ready');
         assert.strictEqual((await get(s.url)).body.match(/href="([^"]+)"/)[1],'report.zip');
@@ -94,6 +95,8 @@ async function run(){
             's=json.loads(z.read("provisioning-status.json"))',
             'd=json.loads(z.read("diagnostics.json"))',
             'assert d["atmProvisioning"]==json.loads(z.read("atm-provisioning.json"))',
+            'assert d["atmProvisioning"]["d0d3"]["tasu"]["maxBytes"]==59',
+            'assert d["atmProvisioning"]["documents"]["ota"]=="notRead" and d["atmProvisioning"]["originalXmlRead"] is False',
             'assert d["atmProvisioning"]["comparison"]["current"]=="different"',
             'assert d["provisioning"]==s and s["knownReceived"]==43 and len(d["history"])==120',
             'j=json.loads(z.read("provisioning.json"))["sections"]',

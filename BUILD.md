@@ -20,6 +20,7 @@ node test/ntrm.js
 node test/diagnostics.js
 node test/provisioning.js
 node test/atm-provisioning.js
+node test/tasu.js
 node test/transfer.js
 node test/render.js
 python package.py

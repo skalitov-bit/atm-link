@@ -1,0 +1,100 @@
+{
+  "prgSha256": "d254705bcc5e3b45f81ab05eb9908c8cae87e497f5f4689e2a50578a26a01e0d",
+  "jobs": 48,
+  "tables": 167,
+  "functions": 63,
+  "serviceCounts": {
+    "31": 28,
+    "22": 32,
+    "2E": 1,
+    "2E;22": 2
+  },
+  "readableRows": 34,
+  "provisioningResults": {
+    "D0CE": [
+      {
+        "name": "STAT_VIN_TEXT",
+        "type": "string[17]"
+      },
+      {
+        "name": "STAT_CURRENT_PROV_ID_TEXT",
+        "type": "string[29]"
+      },
+      {
+        "name": "STAT_SMCC_TEXT",
+        "type": "string[3]"
+      },
+      {
+        "name": "STAT_SMNC_TEXT",
+        "type": "string[3]"
+      },
+      {
+        "name": "STAT_ECU_TEXT",
+        "type": "string"
+      },
+      {
+        "name": "STAT_HW_PU_TEXT",
+        "type": "string"
+      },
+      {
+        "name": "STAT_SW_PU_TEXT",
+        "type": "string"
+      },
+      {
+        "name": "STAT_SW_VERSION_TEXT",
+        "type": "string"
+      },
+      {
+        "name": "STAT_EUICC_ID_TEXT",
+        "type": "string"
+      },
+      {
+        "name": "STAT_ICC_ID_TEXT",
+        "type": "string"
+      },
+      {
+        "name": "STAT_IMEI_TEXT",
+        "type": "string"
+      },
+      {
+        "name": "STAT_SERIAL_NUMBER_TEXT",
+        "type": "string"
+      },
+      {
+        "name": "STAT_HMI_VERSION",
+        "type": "unsigned char"
+      }
+    ],
+    "D0D3": [
+      {
+        "name": "STAT_VIN_TEXT",
+        "type": "string[17]"
+      },
+      {
+        "name": "STAT_CURRENT_PROV_ID_TEXT",
+        "type": "string[29]"
+      },
+      {
+        "name": "STAT_PROVISIONING",
+        "type": "unsigned char"
+      }
+    ]
+  },
+  "internalTasu": {
+    "catalogSha256": "645b929b273197df927dd45d958e82c823a3f1f843f71587baaba03c205c74e4",
+    "fields": [
+      {
+        "name": "udsResponse",
+        "type": "ByteBuffer"
+      },
+      {
+        "name": "udsResponseLength",
+        "type": "UInt16"
+      },
+      {
+        "name": "errorCode",
+        "type": "TasuErrorEnum"
+      }
+    ]
+  }
+}

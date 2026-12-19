@@ -156,6 +156,9 @@ async function controllerTest(auto){
                 assert.deepStrictEqual(t.sent,['22d26e',...Object.keys(responses),'22d0d3','22d0ce']);
                 assert.strictEqual(exported.atmProvisioning.comparison.current,'sameField');
                 assert.strictEqual(exported.atmProvisioning.d0ce.dasIdMatch.index,7);
+                assert.strictEqual(exported.atmProvisioning.d0ce.tasu.complete,1);
+                assert.strictEqual(exported.atmProvisioning.d0d3.tasu.maxBytes,59);
+                assert.strictEqual(exported.atmProvisioning.originalXmlRead,false);
                 assert.strictEqual(exported.atmProvisioning.mgu.ecu,'MGU');
             }else{
                 assert.strictEqual(exported.collection.state,'partial');

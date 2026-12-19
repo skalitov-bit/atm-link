@@ -1,10 +1,10 @@
 {
   "id": "atm_link",
-  "version": "1.13.1",
+  "version": "1.14.0",
   "title": "ATM Link",
   "loggingId": "ATML",
   "vendor": "custom",
-  "description": "Исследовательская сборка. Имя в ответе A0EF и история до 12 чтений за сеанс в отчёте по QR.",
+  "description": "Проверка ответов InternalTasu на D0D3 и D0CE. В отчёте по QR доступны размеры и признаки неполного кадра. XML ATM2 не читаются.",
   "mguHmi": [
     "ID7"
   ],
@@ -35,9 +35,18 @@
       "vehicleFinderSwitch": "rs"
     },
     "de.bmw.infotainment.telematic.provisioning.Provisioning": {
-      "otaID": "r", "provisioningAttributes": "r",
-      "_broadcasts": ["provisioningDataJSON", "provisioningDataXML", "provisioningDataMap"],
-      "_methods": ["getValueJSON", "setFilterForProvisioningData", "getValue"],
+      "otaID": "r",
+      "provisioningAttributes": "r",
+      "_broadcasts": [
+        "provisioningDataJSON",
+        "provisioningDataXML",
+        "provisioningDataMap"
+      ],
+      "_methods": [
+        "getValueJSON",
+        "setFilterForProvisioningData",
+        "getValue"
+      ],
       "provisioningDataState": "rs",
       "provisioningUpdateState": "rs",
       "lastTimestamp": "rs",
@@ -62,7 +71,9 @@
     },
     "de.bmw.infotainment.systemfunctions.diagnostics.job.SysInfra.DiagSysInfraLogTrace": {
       "_instances": "Inst1",
-      "_methods": ["StatusInternalTrace"],
+      "_methods": [
+        "StatusInternalTrace"
+      ],
       "_optional": "Read MGU internal trace status only"
     },
     "com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu": {

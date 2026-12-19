@@ -666,7 +666,12 @@ function atmComparison(g,m){
         different:'Текущие ID ATM2 и сервиса MGU различаются',unavailable:'Для сравнения нужны оба текущих ID'};
     const title=r.state==='reading'?'Чтение '+({d0ce:'D0CE',d0d3:'D0D3',mgu:'MGU'}[r.step]||'ATM2')+'…':
         s.writeState==='active'?'Чтение D0CE пропущено до окончания записи':label[which]||'Нажмите «Снимок» для чтения ID ATM2 и MGU';
-    footer(g,m,title,'D0D3 относится к записи через тестер. Совпадение ID не подтверждает совпадение XML.',which==='sameField'?C.good:C.cyan);
+    const stats=[s.tasu,a.tasu].filter(Boolean);
+    const total=k=>stats.reduce((n,x)=>n+(x[k]||0),0);
+    const detail=stats.length?'TASU   ·   Событий '+total('events')+'   ·   Ожиданий '+total('pending')+
+        '   ·   Коротких кадров '+total('shortFrames')+'   ·   XML ATM2 не получены':
+        'D0D3 показывает статус записи. Совпадение ID не подтверждает совпадение XML.';
+    footer(g,m,title,detail,which==='sameField'?C.good:C.cyan);
 }
 
 function traceStatus(trace){
