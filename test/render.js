@@ -176,5 +176,16 @@ view.atmProvisioning={e405:{state:'ok',apn:'inactive',ip:'empty'}};
 view.lastProvision={routes:{net:14,net6:6}};
 png('connectivity',view);
 
-view.profilePage=1;view.lastConnectivity={at:now,traffic:{before:{at:now-12000},after:{at:now},bmw:{state:'difference',receivedBytes:4278,sentBytes:1682}},backend:{snapshotRead:'ok',storedIssues:[{code:7,ecuTime:'2026-12-17T14:30'}]}};
+view.profilePage=1;png('necema-empty',view);
+view.profilePage=2;png('ip-empty',view);
+view.profilePage=3;view.lastConnectivity={at:now,traffic:{before:{at:now-12000},after:{at:now},bmw:{state:'difference',receivedBytes:4278,sentBytes:1682}},backend:{snapshotRead:'ok',storedIssues:[{code:7,ecuTime:'2026-12-17T14:30'}]}};
 png('traffic',view);
+
+view.profilePage=1;
+view.lastConnectivity.backendDiagnostics={necema:{validBackendCertificatesPresent:false,validType1BindingsPresent:true},
+    certificateCheck:{state:'ok',countRaw:3,checks:{CERTIFICATES:0,BINDINGS:0,OTHER_BINDINGS:1,ONLINE_CERTIFICATES:3,ONLINE_BINDINGS:1}},
+    ipSummary:{ipv4:0,ipv6:2,v6Scope:{linkLocal:1,uniqueLocal:0}},provisioning:{necema:{hub:'North America',rootRegion:'NA'},modem:{ipVersion:'ipv6preferred'}},
+    http:{state:'subscribed',total:2,classes:[0,0,1,0,0,1],recent:[{http:503}]},updates:{lastFailure:{at:now}},dns:{state:'notRequested'}};
+view.lastConnectivity.routes=view.lastProvision.routes;
+png('necema',view);
+view.profilePage=2;png('ip-dns',view);

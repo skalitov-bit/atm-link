@@ -23,7 +23,7 @@ const mock={
         return {currentNetworkOperatorStructure:{accessTechnology:'E_UTRAN'}};
     }
 };
-const imports={fs:{readFileSync(){return config;}},path:path,someip:{buildProxy:async (cfg,instance)=>{assert.strictEqual(instance,'1');return mock;}}};
+const imports={fs:{readFileSync(){return config;}},path:path,someip:{buildProxy:async (cfg,instance)=>{assert(['1','Inst1'].includes(instance));return mock;}}};
 const mod={exports:{}};
 vm.runInNewContext(Module.wrap(fs.readFileSync(getPath,'utf8')),{setImmediate:setImmediate,console:console})(mod.exports,k=>imports[k],mod,getPath,path.dirname(getPath));
 const model=new m.Model(), s=model.list[0], tick=()=>new Promise(r=>setTimeout(r,65));
@@ -54,6 +54,17 @@ async function run(){
     const channel=await mod.exports.watch(m.services.ACM.iface,'1',{},null,{active:()=>true});
     assert.strictEqual((await channel.transferCounts(()=>true)).transferCounts.length,0);
     await assert.rejects(channel.transferCounts(()=>false));assert.strictEqual(countReads,1);
+    mock.callMethod=(name,args)=>{assert.strictEqual(name,'StatusCertificateManagementReadoutStatus');assert.strictEqual(args.handleIn,9);return {handleOut:9};};
+    const c=await mod.exports.watch('de.bmw.infotainment.systemfunctions.diagnostics.job.Security.DiagcertificateManagement','Inst1',{},null,{active:()=>true});
+    assert.strictEqual((await c.readCertificateStatus(9,()=>true)).handleOut,9);
+    await assert.rejects(c.readCertificateStatus(9,()=>false));
+    const received=[];
+    const d=await mod.exports.watch('de.bmw.infotainment.telematic.dumm.DUMM','1',{},null,{active:()=>active,outcome:(...args)=>received.push(args)});
+    assert(d.listening);
+    events.transferFinished({responseParameter:{httpResponseCode:503,errorCode:4,header:'private'}});
+    events.transferFinished('private','private',{httpResponseCode:200,errorCode:0});
+    active=false;events.transferFinished([0,0,{httpResponseCode:201,errorCode:0}]);
+    assert.deepStrictEqual(received,[[503,4],[200,0]]);
     console.log('Mock SOME/IP OK: fetch, notification, visibility, loss, return');
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

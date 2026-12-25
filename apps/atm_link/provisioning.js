@@ -42,7 +42,7 @@ function documents(status,values){
     }
     lines.push('</provisioning>');
     const details=JSON.stringify({source:'MGU',filtered:true,originalDocument:false,
-        diagnostics:status.diagnostics,sections:status.sections,formats:values});
+        diagnostics:status.diagnostics,networkHints:status.networkHints,sections:status.sections,formats:values});
     return {details,xml:lines.join('\n')+'\n',json:JSON.stringify({source:'MGU',filtered:true,sections:json})+'\n'};
 }
 class Collector{
@@ -63,7 +63,7 @@ class Collector{
         const job=this.job={};
         const active=()=>this.job===job;
         let channel,used=0,events=0,availability='notChecked';
-        const values=Object.create(null),counts=Object.create(null);
+        const hints=Object.create(null),values=Object.create(null),counts=Object.create(null);
         const finish=job.finish=reason=>{
             if(!active())return;
             this.job=null;
@@ -91,6 +91,7 @@ class Collector{
             s.state=s.received?(knownReceived===s.known&&usable===s.received&&!s.limited?'ok':'partial'):
                 reason==='complete'?'noData':reason;
             s.diagnostics=diagnose(s,values,availability);
+            s.networkHints=require('./backend').merge(hints);
             s.routes=require('./connectivity').routes(values,s.sections);
             this.docs=documents(s,values);
             this.change();
@@ -114,6 +115,8 @@ class Collector{
                     used+=size;
                     if(!values[n]){values[n]=Object.create(null);counts[n]=Object.create(null);s.received++;}
                     values[n][fmt]=obj.value;
+                    if(!hints[n])hints[n]=Object.create(null);
+                    hints[n][fmt]=obj.hints;
                     counts[n][fmt]={kept:obj.kept,hidden:obj.hidden};
                     entry.state='received';
                 }

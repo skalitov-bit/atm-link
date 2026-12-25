@@ -7,6 +7,7 @@ node icon.js
 python kit/tools/build.py atm_link
 node test/check.js
 node test/connectivity.js
+node test/backend.js
 node test/signals.js
 node test/esim.js
 node test/sim-evidence.js
@@ -30,7 +31,7 @@ node test/render.js
 python package.py
 ```
 
-Команда сборки создаёт `dist/atm_link@1.18.0.tgz`. Именно его использует USB-каталог в `release`. Для установки требуется MGU Store с поддержкой предоставления oap-sdk. Отдельный вспомогательный архив .mgu из build.py не нужен.
+Команда сборки создаёт `dist/atm_link@1.19.0.tgz`. Именно его использует USB-каталог в `release`. Для установки требуется MGU Store с поддержкой предоставления oap-sdk. Отдельный вспомогательный архив .mgu из build.py не нужен.
 
 Для проверки совместимости с конкретной версией установите переменную окружения MGU_SOMEIP_CATALOG в путь к имеющейся локальной копии someip-interfaces.json перед сборкой. Если переменная задана, package.py проверяет наличие и тип каждого поля, регистрации уведомлений, имена экземпляров, а также значения перечислений. При смене версии каталога сначала проверьте модель данных. В общедоступный исходный архив каталог автомобиля и SDK не включены.
 

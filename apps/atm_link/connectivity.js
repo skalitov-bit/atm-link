@@ -18,7 +18,21 @@ function addresses(value){
             row=row.iPAddressStructure||row.value||row.data;
         let s=row&&row.iPAddress;
         if(s&&typeof s==='object')s=s.value;
-        out[family(s)]++;
+        const kind=family(s);
+        out[kind]++;
+        if(kind==='ipv6'){
+            const sc=out.v6Scope||(out.v6Scope={linkLocal:0,uniqueLocal:0,loopback:0,mapped:0,other:0});
+            const addr=s.trim().toLowerCase().split('%')[0];
+            const chunks=addr.replace(/\d+\.\d+\.\d+\.\d+$/,'1:1').split('::');
+            const side=x=>x?x.split(':').map(t=>parseInt(t,16)):[];
+            const l=side(chunks[0]),r=side(chunks[1]);
+            const words=l.concat(Array(8-l.length-r.length).fill(0),r);
+            if((words[0]&0xffc0)===0xfe80)sc.linkLocal++;
+            else if((words[0]&0xfe00)===0xfc00)sc.uniqueLocal++;
+            else if(words.slice(0,7).every(n=>!n)&&words[7]===1)sc.loopback++;
+            else if(words.slice(0,5).every(n=>!n)&&words[5]===65535)sc.mapped++;
+            else sc.other++;
+        }
     }
     return out;
 }
@@ -80,7 +94,10 @@ function analyze(v,pair,prov,batch,rows,now){
     const device=({0:'BMW',1:'customer'})[v.acmDevice]||'unavailable';
     const backend={reachability:'unverified',activeProbe:false,remoteServices:'unverified',certificatesPresent:v.backendCerts,
         update:v.update,startable:v.startable,updateHistory:changes,storedIssues:memories,
-        snapshotRead:(batch.network||{}).state||'notRead',lastStateCall:{permission:v.lsc,send:v.send,fStatus:v.fStatus}};
+        snapshotRead:(batch.network||{}).state||'notRead',
+        snapshotReason:batch.network?batch.network.state:batch.dtc&&batch.dtc.state==='ok'&&Array.isArray(batch.dtc.matches)&&
+            !batch.dtc.matches.some(r=>r.code==='03178A')?'noMatchingDtc':'notRead',
+        lastStateCall:{permission:v.lsc,send:v.send,fStatus:v.fStatus}};
     const check=v.ps===3?'registrationDenied':v.data===0?'dataDisconnected':
         device==='BMW'&&connection==='disconnected'?'bmwChannelDisconnected':
         v.backendCerts===false?'noValidCertificatesReported':v.update===3?'updateFailed':

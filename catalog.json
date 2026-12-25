@@ -5,8 +5,8 @@
       "id": "atm_link",
       "kind": "app",
       "title": "ATM Link",
-      "version": "1.18.0",
-      "description": "Inspect the public APN, MGU routes, BMW data channel and service update status.",
+      "version": "1.19.0",
+      "description": "Inspect BMW certificate status, IP families, optional DNS resolution and service update history.",
       "mguHmi": [
         "ID7"
       ],
@@ -14,17 +14,17 @@
       "icon": "atm_link.png",
       "iconSha256": "c35a3df0c62fa119dad0e0e3eb9a488e965f437854f905db001e5ddd00c4c5bd",
       "artifact": {
-        "name": "atm_link@1.18.0.tgz",
-        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.18.0/atm_link%401.18.0.tgz",
-        "size": 1092711,
-        "sha256": "9f7e5b4dca7b3b6ecb75f6a3c91d87b6a00045fb2c11b7d944efbcf67b12dfae"
+        "name": "atm_link@1.19.0.tgz",
+        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.19.0/atm_link%401.19.0.tgz",
+        "size": 1098141,
+        "sha256": "7950954298210a232fa3334e1a3def09d0a01283a0e024bf830a889666b33e88"
       },
       "author": "skalitov-bit",
-      "highest": "1.18.0",
+      "highest": "1.19.0",
       "texts": {
         "ru": {
           "title": "ATM Link",
-          "description": "Диагностика связи My BMW после замены SIM. Публичный APN, канал BMW, маршруты MGU и статусы обновления в отчёте по QR."
+          "description": "Диагностика NECEMA, привязок и обновлений BMW. Семейства IP, проверка DNS по запросу и события HTTP в отчёте по QR."
         }
       },
       "requires": {
@@ -54,7 +54,7 @@
       },
       "artifact": {
         "name": "atm-link-report@1.0.1.tgz",
-        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.18.0/atm-link-report%401.0.1.tgz",
+        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.19.0/atm-link-report%401.0.1.tgz",
         "size": 3319,
         "sha256": "54cf62582685c29fd89ca5d3662b5f568e66d1110332d0a62e42fca300e91d50"
       }

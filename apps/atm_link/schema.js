@@ -90,7 +90,8 @@ module.exports = {
         "de.bmw.infotainment.security.NecemaStatus"
       ],
       "fields": [
-        "validBackendCertificatesPresent"
+        "validBackendCertificatesPresent",
+        "validType1BindingsPresent"
       ]
     }
   },
@@ -229,6 +230,7 @@ module.exports = {
     "EsimProxy.signalStrength": "Int16",
     "DataCommunication.ipAddress": "IPAddressUnion",
     "ACM.dataConnectionStatus": "DataConnectionStatus",
-    "NecemaStatus.validBackendCertificatesPresent": "Bool"
+    "NecemaStatus.validBackendCertificatesPresent": "Bool",
+    "NecemaStatus.validType1BindingsPresent": "Bool"
   }
 };

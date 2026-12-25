@@ -1,4 +1,5 @@
 'use strict';
+const B=require('./backend');
 const fs=require('fs');
 const path=require('path');
 const M=require('./model');
@@ -41,13 +42,15 @@ function start(ctx) {
         if(!keep)provision.reset();
         share.close();report=null;qr=null;qrValue='';
     }
-    function freeze(v,now,collection,traffic){
+    function freeze(v,now,collection,traffic,observations){
         stopShare(!!collection);sample(now);journal.flush(now,true);
         report=J.report(v,saved,journal.rows,now,reader.result,batch.result,probe.result,inbox.summary(),catalog.summary(),atmProv.result);
         report.downloadReadings=batch.observations.slice();
         if(atmProv.result.comparison)report.atmProvisioning=atmProv.result;
         if(collection)report.connectivity=require('./connectivity').analyze(v,atmProv.result,provision.result,batch.result,journal.rows,now);
-        if(collection){report.connectivity.traffic=traffic;lastConnectivity=report.connectivity;report.statusLesen=require('./status-lesen').safeReport(reader.result,atmProv.result,report.simEvidence);lastProvision=provision.result;report.collection=collection;report.provisioning=provision.result;}
+        if(collection){report.connectivity.traffic=traffic;
+            report.connectivity.backendDiagnostics=B.summary(observations,v,provision.result,journal.rows,now,report.connectivity);
+            lastConnectivity=report.connectivity;report.statusLesen=require('./status-lesen').safeReport(reader.result,atmProv.result,report.simEvidence);lastProvision=provision.result;report.collection=collection;report.provisioning=provision.result;}
         share.open(report,provision.docs);
     }
     let saved=readSaved(file),chosen=0,profilePage=0,page=0,visible=false,init=false;
@@ -61,7 +64,7 @@ function start(ctx) {
         const simEvidence=require('./sim-evidence').analyze(v,results.d26e,results,now);
         const statusLesen=statusApi.summary(results,simEvidence,raw);
         // Keep private frames only in the short-lived local download, never in the UI model.
-        report={app:'ATM Link',version:'1.18.0',utc:new Date(now).toISOString(),
+        report={app:'ATM Link',version:'1.19.0',utc:new Date(now).toISOString(),
             history:[],simEvidence,statusOnly:true,privateData:!!raw,
             matched:statusLesen.network310170.seenIn,
             successful:Object.keys(statusLesen.jobs).filter(k=>statusLesen.jobs[k].JOB_STATUS==='POSITIVE').length};
@@ -81,6 +84,7 @@ function start(ctx) {
             const ready=v.code&&v.home&&M.ok(v.ps)&&M.ok(v.cs);
             if(!ready&&now>=s.start&&now-s.start<8000)return;
             s.line=v.line;
+            s.observer=B.observe(ctx.signals,s.withDns);
             s.before=require('./connectivity').sample(subs.ACM1,()=>run===s);
             s.results.network=ready?'ok':'partial';
             s.step=1;
@@ -99,7 +103,7 @@ function start(ctx) {
             if(why){atmProv.skip(why,provision.result.metadata);s.results.atmProvisioning=why;s.step++;}
         }
         if(s.step===keys.length){
-            if(catalog.job||s.before.state==='pending')return;
+            if(catalog.job||s.observer.pending()||s.before.state==='pending')return;
             if(!s.after)s.after=require('./connectivity').sample(subs.ACM1,()=>run===s);
             if(s.after.state==='pending')return;
             const v=model.view(now,s.line,health);
@@ -107,7 +111,7 @@ function start(ctx) {
             const ok=keys.filter(k=>s.results[k]==='ok').length;
             run=null;page=5;profilePage=0;dirty=true;
             freeze(v,now,{mode:'automatic',startedAt:s.start,finishedAt:now,line:s.line,
-                state:ok===keys.length?'ok':'partial',ok,total:keys.length,steps:s.results},require('./connectivity').traffic(s.before,s.after));
+                state:ok===keys.length?'ok':'partial',ok,total:keys.length,steps:s.results},require('./connectivity').traffic(s.before,s.after),s.observer.close());
             return;
         }
         const c=checks[s.step-1];
@@ -117,6 +121,7 @@ function start(ctx) {
         s.started=c===atmProv?atmProv.start(provision.result.metadata,null,true):c===probe?probe.start(subs.Provisioning1,model.view(now,1),reader.result,batch.result,journal.rows):c.start();
     }
     function cancelRun(){
+        if(run&&run.observer)run.observer.close();
         run=null;
         catalog.cancel();checks.forEach(c=>c.cancel());
     }
@@ -185,17 +190,21 @@ function start(ctx) {
             frozenSim=report.simEvidence;
             stopShare();page=16;profilePage=0;render(true);return;
         }
-        if(page===19&&k==='LINE'){if(lastConnectivity)profilePage=profilePage?0:1;
-            else show('Для измерения трафика нажмите «Отчёт»');
-            refresh();render(true);return;}
+        if(page===19&&k==='LINE'){profilePage=(profilePage+1)%4;refresh();render(true);return;}
         if(page===16)frozenSim=null;
         if(page===17&&k==='LINE'){show('Разделы MGU общие для обеих линий');render(true);return;}
         if(k==='REPORT'||((page===17||page===19)&&(k==='SAVE'||k==='QR'))){
             if(busy()){show('Дождитесь текущей проверки');render(true);return;}
+            const withDns=page===19&&profilePage===2&&k==='SAVE';
+            if(withDns&&!confirm){
+                pending=k;deadline=now+5500;
+                show('Ещё раз «Снимок» для запроса имени www.bmw.com и полного отчёта');
+                render(true);return;
+            }
             stopShare();lastConnectivity=null;lastProvision=null;page=0;profilePage=0;
             checks.forEach(c=>c.reset());
             catalog.start();
-            run={start:now,step:0,results:{}};
+            run={withDns,start:now,step:0,results:{}};
             refresh();render(true);return;
         }
         if(page===16&&k==='SAVE'){

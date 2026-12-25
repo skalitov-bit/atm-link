@@ -89,6 +89,22 @@ async function watch(iface, instance, handlers, log, opts) {
         const cfg = loadConfig(iface);
         const p = await nativeTick(() => someip.buildProxy(cfg, String(instance)).then((px) => px.init().then(() => px)));
         res.proxy = p;
+        res.shutdown = () => Promise.resolve().then(() => p.shutdown && p.shutdown()).catch(() => {});
+        if(iface==='de.bmw.infotainment.systemfunctions.diagnostics.job.Security.DiagcertificateManagement'&&String(instance)==='Inst1'){
+            res.readCertificateStatus=(handle,active)=>nativeTick(()=>{
+                if(!active())throw Error('cancelled');
+                return p.callMethod('StatusCertificateManagementReadoutStatus',{handleIn:handle},2500);
+            });
+        }
+        if(iface==='de.bmw.infotainment.telematic.dumm.DUMM'&&String(instance)==='1'&&opts&&opts.outcome){
+            await nativeTick(()=>p.subscribe({name:'transferFinished',onReceive:(event,app,response)=>{
+                if(!opts.active())return;
+                // Do not pass names, headers, paths or contents to the application.
+                const p=response||(Array.isArray(event)?event[2]:event&&event.responseParameter);
+                if(p)opts.outcome(p.httpResponseCode,p.errorCode);
+            }}));
+            res.listening=true;
+        }
         if(iface==='de.bmw.infotainment.telematic.acm.ACM'&&String(instance)==='1'){
             res.transferCounts=active=>nativeTick(()=>{
                 if(!active())throw Error('cancelled');
@@ -108,7 +124,6 @@ async function watch(iface, instance, handlers, log, opts) {
                 return p.callMethod('StatusInternalTrace',{handleIn:handle},2500);
             });
         }
-        res.shutdown = () => Promise.resolve().then(() => p.shutdown && p.shutdown()).catch(() => {});
         const fields = Object.keys(handlers || {});
         let epoch = 0;
         const seq = Object.create(null);

@@ -63,9 +63,9 @@ function parse(field,raw) {
     case 'ipAddress':return {ipSummary:require('./connectivity').addresses(v)};
     case 'dataConnectionStatus':return {acmStatus:decode('ACMConnectionStatus',get(v,'status')),
         acmDevice:decode('ACMDeviceType',get(v,'device')),acmTech:decode('ACMAccessTechnology',get(v,'technology'))};
-    case 'validBackendCertificatesPresent':{
+    case 'validType1BindingsPresent':case 'validBackendCertificatesPresent':{
         const b=scalar(v);
-        return {backendCerts:[true,1,'1','true'].includes(b)?true:[false,0,'0','false'].includes(b)?false:null};
+        return {[field==='validBackendCertificatesPresent'?'backendCerts':'type1Bindings']:[true,1,'1','true'].includes(b)?true:[false,0,'0','false'].includes(b)?false:null};
     }
     case 'dataConnectionState':return {data:decode('DataConnectionStateEnum',v)};
     case 'provisioningDataState':return {profile:decode('ProvisioningDataState',v)};

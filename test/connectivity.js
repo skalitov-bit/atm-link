@@ -26,7 +26,7 @@ async function test(){
     assert.strictEqual(S.euicc(Buffer.from('123456789012345678ff\0')).state,'format');
     const slots=['192.0.2.19','2001:db8::1','0.0.0.0','::'].map(iPAddress=>({iPAddressStructure:{iPAddress}}));
     const parsed=M.parse('ipAddress',{ipAddress:slots});
-    assert.deepStrictEqual(parsed.ipSummary,{ipv4:1,ipv6:1,empty:2,invalid:0});
+    assert.deepStrictEqual(parsed.ipSummary,{ipv4:1,ipv6:1,empty:2,invalid:0,v6Scope:{linkLocal:0,uniqueLocal:0,loopback:0,mapped:0,other:1}});
     const v=Object.assign({home:'250002',code:'25002',line:1,ps:1,data:2},parsed,
         M.parse('dataConnectionStatus',{device:'BMW',status:'CONNECTED',technology:'LTE'}),
         M.parse('validBackendCertificatesPresent',{value:true}));

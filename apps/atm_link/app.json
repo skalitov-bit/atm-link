@@ -1,10 +1,10 @@
 {
   "id": "atm_link",
-  "version": "1.18.0",
+  "version": "1.19.0",
   "title": "ATM Link",
   "loggingId": "ATML",
   "vendor": "custom",
-  "description": "Диагностика связи My BMW после замены SIM. Публичный APN, канал BMW, маршруты MGU и статусы обновления в отчёте по QR.",
+  "description": "Диагностика NECEMA, привязок и обновлений BMW. Семейства IP, проверка DNS по запросу и события HTTP в отчёте по QR.",
   "mguHmi": [
     "ID7"
   ],
@@ -102,7 +102,22 @@
     "de.bmw.infotainment.security.NecemaStatus": {
       "_instances": "de.bmw.infotainment.security.NecemaStatus",
       "_optional": "NecemaStatus status",
-      "validBackendCertificatesPresent": "rs"
+      "validBackendCertificatesPresent": "rs",
+      "validType1BindingsPresent": "rs"
+    },
+    "de.bmw.infotainment.systemfunctions.diagnostics.job.Security.DiagcertificateManagement": {
+      "_instances": "Inst1",
+      "_methods": [
+        "StatusCertificateManagementReadoutStatus"
+      ],
+      "_optional": "Existing MGU certificate check status"
+    },
+    "de.bmw.infotainment.telematic.dumm.DUMM": {
+      "_instances": "1",
+      "_broadcasts": [
+        "transferFinished"
+      ],
+      "_optional": "Selective transfer outcomes only"
     }
   },
   "screens": [

@@ -77,7 +77,7 @@ async function run(){
         const comparison=require('../apps/atm_link/atm-provisioning').summary({d0ce:{currentProvId:'20210120-0900-9999-9999-00007'},d0d3:{state:'ok',writeState:'idle'}},{currentProvId:'20210120-0900-9999-9999-00003'});
         comparison.d0d3.tasu={events:2,pending:1,maxBytes:59};
         const statusLesen=require('../apps/atm_link/status-lesen').safeReport(full.d26e,comparison,full.simEvidence);
-        const snapshot=Object.assign({},full,{provisioning:c.result,atmProvisioning:comparison,statusLesen,connectivity:{check:'dataOnly'}});
+        const snapshot=Object.assign({},full,{provisioning:c.result,atmProvisioning:comparison,statusLesen,connectivity:{check:'dataOnly',backendDiagnostics:{dns:{state:'notRequested'}}}});
         await s.open(snapshot,c.docs);await until(()=>s.status==='ready');
         assert.strictEqual((await get(s.url)).body.match(/href="([^"]+)"/)[1],'report.zip');
         const download=await new Promise((resolve,reject)=>{
@@ -92,10 +92,11 @@ async function run(){
         const verify=require('child_process').spawnSync(process.env.PYTHON||'python',['-c',[
             'import io,json,sys,zipfile,xml.etree.ElementTree as ET',
             'z=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read()))',
-            'assert z.testzip() is None and len(z.namelist())==8',
+            'assert z.testzip() is None and len(z.namelist())==9',
             'assert all(b"PRIVATE" not in z.read(n) for n in z.namelist())',
             's=json.loads(z.read("provisioning-status.json"))',
             'd=json.loads(z.read("diagnostics.json"))',
+            'assert d["connectivity"]["backendDiagnostics"]==json.loads(z.read("backend-diagnostics.json"))',
             'assert d["connectivity"]==json.loads(z.read("connectivity.json"))',
             'assert d["statusLesen"]==json.loads(z.read("status-lesen.json")) and not d["statusLesen"]["privateData"]',
             'assert d["atmProvisioning"]==json.loads(z.read("atm-provisioning.json"))',

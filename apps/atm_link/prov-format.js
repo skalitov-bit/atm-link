@@ -115,7 +115,10 @@ function sanitize(format,raw,section){
         tree=tree[section];
     const value=clean(tree,section,0);
     if(!kept&&!hidden&&(value==null||value===''||typeof value==='object'&&!Object.keys(value).length))return {state:'empty'};
-    return {state:'received',value,hidden,kept};
+    const result={state:'received',value,hidden,kept};
+    const hints=require('./backend').hints(section,tree);
+    if(hints)result.hints=hints;
+    return result;
 }
 function esc(s){
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');

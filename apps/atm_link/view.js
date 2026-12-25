@@ -818,7 +818,9 @@ function statusScreen(g,m){
 }
 
 function connectivityScreen(g,m){
-    if(m.profilePage&&m.lastConnectivity)return trafficScreen(g,m.lastConnectivity,m);
+    if(m.profilePage===1)return necemaScreen(g,m);
+    if(m.profilePage===2)return ipScreen(g,m);
+    if(m.profilePage===3)return trafficScreen(g,m.lastConnectivity||{backend:{storedIssues:[]}},m);
     const link=require('./connectivity'),v=m.v,pair=m.atmProvisioning||{},prov=m.lastProvision||{};
     const info=link.analyze(v,pair,prov,m.localization||{},m.rows||[],m.now);
     const a=info.publicApn,r=info.routes,c=info.acm,ip=info.ipSummary;
@@ -854,8 +856,8 @@ function connectivityScreen(g,m){
         updateFailed:'MGU сообщает об ошибке обновления сервисов',updating:'MGU обновляет сервисы',
         updateSuccessReported:'MGU сообщает об успешном обновлении',dataOnly:'Канал подключён. Связь с My BMW пока не подтверждена.'};
     footer(g,m,title[info.check]||'Доступность My BMW пока неизвестна',
-        a.state==='notRead'?'Нажмите «Отчёт» для чтения APN и маршрутов. «Линия» обновит показания MGU.':
-        '«Линия» покажет трафик ACM и ошибки из отчёта. APN и маршруты измерены при сборе.',
+        a.state==='notRead'?'Нажмите «Отчёт» для чтения APN и маршрутов. «Линия» откроет NECEMA.':
+        '«Линия» откроет NECEMA, затем IP и DNS, затем трафик и ошибки ATM2.',
         ['registrationDenied','dataDisconnected','bmwChannelDisconnected','noValidCertificatesReported','updateFailed'].includes(info.check)?C.warn:C.cyan);
 }
 
@@ -879,13 +881,66 @@ function trafficScreen(g,d,m){
     });
     const mem=back.storedIssues;
     const labels={2:'Канал данных',3:'HTTP',4:'Ответ сервера',7:'Сертификат SSL',13:'Запрет или сбой услуги',14:'Шифрование',15:'Декодирование',16:'Передача IP'};
-    if(!mem.length)text(g,back.snapshotRead==='ok'?'Нет записей HTTP, SSL или передачи данных':'Нет данных об ошибках соединения',823,202,712,29,C.soft);
+    if(!mem.length)text(g,back.snapshotRead==='ok'?'Нет записей HTTP, SSL или передачи данных':back.snapshotReason==='noMatchingDtc'?'В списке ошибок нет 03178A':'Нет данных об ошибках соединения',823,202,712,29,C.soft);
     mem.slice(-3).forEach((x,i)=>{
         const y=197+53*i;
         text(g,labels[x.code]||'Другая ошибка',823,y,368,27,C.white);
         text(g,x.ecuTime?x.ecuTime.replace('T',' '):'Нет даты',1541,y,318,27,C.warn,'right');
     });
     text(g,'Время блока. Записи могут быть старыми.',823,355,704,25,C.muted);
-    footer(g,m,'Отчёт от '+J.stamp(d.at)+'    ·    «Линия» вернёт показания MGU',
+    footer(g,m,(d.at?'Отчёт от '+J.stamp(d.at):'Сначала нажмите «Отчёт»')+'    ·    «Линия» вернёт показания MGU',
         'Счётчики относятся ко всему каналу. Любой трафик BMW ещё не подтверждает доставку в My BMW.',C.cyan);
+}
+
+function backendPanel(g,x,w,title,tag,items){
+    outline(g,x,w,title,tag);
+    items.forEach(([key,value,color],i)=>{
+        const y=182+i*43;
+        text(g,key,x+25,y,361,26,C.soft);
+        text(g,value==null?'—':String(value),x+w-24,y,w-418,27,value==null?C.muted:color||C.white,'right');
+    });
+}
+function necemaScreen(g,m){
+    const d=m.lastConnectivity||{},b=d.backendDiagnostics||{},cert=b.certificateCheck||{};
+    const values=b.necema||m.v,h=(b.provisioning||{}).necema||{};
+    const flag=(key,v)=>[key,v===true?'Да':v===false?'Нет':null,v?C.good:C.warn];
+    const label=v=>({unknown:'Не определён',conflict:'Расхождение'})[v]||v;
+    backendPanel(g,30,747,'Сертификаты и привязки','MGU',[
+        flag('Сертификаты BMW',b.necema?values.validBackendCertificatesPresent:values.backendCerts),
+        flag('Привязки типа 1',b.necema?values.validType1BindingsPresent:values.type1Bindings),
+        ['Регион NECEMA',label(h.hub)],['Регион корневого CA',label(h.rootRegion)],
+        ['Счётчик сертификатов',cert.countRaw]]);
+    const names=['Сертификаты','Привязки','Другие привязки','Онлайн-сертификаты','Онлайн-привязки'];
+    const states=['Успешно','Не проверено','Ошибка формата','Нет данных','Неполные данные','Ошибка подписи','VIN не совпадает','Идёт проверка'];
+    backendPanel(g,797,773,'Последняя проверка на MGU','Статус',require('./backend').checks.map((k,i)=>{
+        const n=(cert.checks||{})[k];
+        return [names[i],n===255?'Неизвестная ошибка':states[n],n===0?C.good:n===1||n===7?C.soft:C.warn];
+    }));
+    const msg={ok:'Прочитан сохранённый результат',partial:'Прочитана часть статусов',rejected:'MGU отклонил чтение',
+        timeout:'MGU не ответил вовремя',format:'Неизвестный формат ответа',transport:'Ошибка связи с MGU',unavailable:'Чтение недоступно'};
+    footer(g,m,d.at?(msg[cert.state]||'Нет результата')+'    ·    '+J.stamp(d.at):'Нажмите «Отчёт» для чтения статусов MGU',
+        '«Линия» откроет IP и DNS. Дата относится к отчёту. Новая проверка сертификатов не запускается.',C.cyan);
+}
+function ipScreen(g,m){
+    const d=m.lastConnectivity||{},b=d.backendDiagnostics||{},ip=b.ipSummary||(!d.at&&m.v.ipSummary)||{};
+    const dns=b.dns||{},h=b.http||{},u=b.updates||{},p=b.provisioning||{};
+    const label={unsupported:'Нет поддержки',notRequested:'Без запроса',timeout:'Тайм-аут',failed:dns.error||'Ошибка',
+        resolved:[dns.ipv4?'IPv4':'',dns.ipv6?'IPv6':''].filter(Boolean).join(' + '),empty:'Пустой ответ',format:'Ошибка формата'};
+    const policy=(p.modem||{}).ipVersion;
+    backendPanel(g,30,747,'IP и разрешение имени','MGU',[
+        ['Адреса IPv4 / IPv6',ip.ipv4!=null?ip.ipv4+' / '+ip.ipv6:null,ip.ipv4===0?C.warn:C.white],
+        ['IPv6 link-local / ULA',ip.v6Scope?ip.v6Scope.linkLocal+' / '+ip.v6Scope.uniqueLocal:null],
+        ['Политика модема',({unknown:'Не определена',conflict:'Расхождение'})[policy]||policy],
+        ['Маршруты net / net6',d.routes&&d.routes.net!=null&&d.routes.net6!=null?d.routes.net+' / '+d.routes.net6:null],
+        ['DNS www.bmw.com',label[dns.state]]]);
+    const evt=h.recent&&h.recent[h.recent.length-1];
+    const observed=h.total>0;
+    backendPanel(g,797,773,'Передачи и обновление услуг','MGU',[
+        ['События DUMM',observed?h.total:h.state==='subscribed'?'Нет событий':h.state?'Недоступны':null],
+        ['HTTP 2xx / 4xx / 5xx',observed?[2,4,5].map(i=>h.classes[i]).join(' / '):null],
+        ['Последнее событие',evt?(evt.http?'HTTP '+evt.http:evt.result):null],
+        ['Сбой за 24 часа',u.lastFailure?J.stamp(u.lastFailure.at):u.observations&&u.observations.length?'Не замечен':null,C.warn],
+        ['Связь с My BMW','Не подтверждена',C.soft]]);
+    footer(g,m,'«Снимок» дважды — запрос имени www.bmw.com и новый отчёт',
+        '«Линия» откроет трафик. DNS использует сеть MGU. По событиям DUMM нельзя определить сервис My BMW.',C.cyan);
 }

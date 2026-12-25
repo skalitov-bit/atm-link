@@ -105,7 +105,9 @@ async function controllerTest(auto){
         formats:{},close(){},meta:async k=>k==='otaID'?testID:{ecu:'MGU',currentProvId:testID,vin:privateId},filter:async names=>{
             if(auto==='ok')for(const name of names)emit('json',name,'{"enabled":true}');
         },query:async()=>({errorInfo:1})
-    }),watch:async (iface,instance,cb)=>{
+    }),watch:async (iface,instance,cb,log,opts)=>{
+        if(auto==='ok'&&iface.endsWith('.DiagcertificateManagement'))return {available:true,readCertificateStatus:async handleOut=>({handleOut,AppErrorType:'DF_OK',STAT_CERTIFICATES:3})};
+        if(auto==='ok'&&iface.endsWith('.DUMM')){opts.outcome(403,'HTTP_ERROR');return {listening:true};}
         if(auto&&iface.endsWith('.Telephone')&&Number(instance)===1){
             cb.nadInfo({nadInfoStructure:{smcc:'232',smnc:'003',imsi:'232031234567890'}});
             cb.registerState({circuitSwitchedNetworkRegisterState:10,packetSwitchedNetworkRegisterState:3});
@@ -188,6 +190,10 @@ async function controllerTest(auto){
                 assert.deepStrictEqual(t.sent,['22d26e',...Object.keys(responses),'22d0d3','22d0ce','22d25f','22e405']);
                 assert.strictEqual(exported.connectivity.traffic.bmw.receivedBytes,1);
                 assert.strictEqual(exported.connectivity.publicApn.ip,'ipv4');
+                const b=exported.connectivity.backendDiagnostics;
+                assert.strictEqual(b.dns.state,'notRequested');
+                assert.strictEqual(b.http.recent[0].http,403);
+                assert.strictEqual(b.certificateCheck.checks.CERTIFICATES,3);
                 assert(!JSON.stringify(exported).includes('test.apn'));
                 assert.strictEqual(exported.statusLesen.jobs.D25F.JOB_STATUS,'POSITIVE');
                 assert.strictEqual(exported.statusLesen.jobs.D0CE.STAT.STAT_SMNC_TEXT,'003');
@@ -217,6 +223,11 @@ async function controllerTest(auto){
             return;
         }
         buttons.PAGE();buttons.PAGE();assert.strictEqual(ctrl.state().page,19);
+        buttons.LINE();assert.strictEqual(ctrl.state().profilePage,1);
+        buttons.LINE();assert.strictEqual(ctrl.state().profilePage,2);
+        buttons.SAVE();assert(!ctrl.state().collection);
+        buttons.LINE();assert.strictEqual(ctrl.state().profilePage,3);
+        buttons.LINE();assert.strictEqual(ctrl.state().profilePage,0);
         for(let i=0;i<6;i++)buttons.PAGE();
         assert.strictEqual(ctrl.state().page,7);assert.strictEqual(t.sent.length,0);
         buttons.SAVE();
