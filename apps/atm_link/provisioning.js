@@ -46,7 +46,8 @@ function documents(status,values){
     return {details,xml:lines.join('\n')+'\n',json:JSON.stringify({source:'MGU',filtered:true,sections:json})+'\n'};
 }
 class Collector{
-    constructor(signals,change,timing){
+    constructor(signals,change,timing,routeKey){
+        this.routeKey=routeKey;
         this.signals=signals;this.change=change;this.last=null;
         this.timing=timing||{limit:24000,windows:[6500,4000]};
         this.reset();
@@ -63,7 +64,7 @@ class Collector{
         const job=this.job={};
         const active=()=>this.job===job;
         let channel,used=0,events=0,availability='notChecked';
-        const hints=Object.create(null),values=Object.create(null),counts=Object.create(null);
+        const metrics=Object.create(null),hints=Object.create(null),values=Object.create(null),counts=Object.create(null);
         const finish=job.finish=reason=>{
             if(!active())return;
             this.job=null;
@@ -85,7 +86,8 @@ class Collector{
                 }
                 s.redacted+=entry.redacted;
                 if(sections.includes(name))knownReceived++;
-                if(entry.kept>0)usable++;
+                if(entry.kept>0||name==='routing_table'&&Object.values(metrics).some(group=>
+                    Object.values(group).some(f=>f.recognized>0)))usable++;
             }
             s.knownReceived=knownReceived;s.usable=usable;
             s.state=s.received?(knownReceived===s.known&&usable===s.received&&!s.limited?'ok':'partial'):
@@ -93,9 +95,11 @@ class Collector{
             s.diagnostics=diagnose(s,values,availability);
             s.networkHints=require('./backend').merge(hints);
             s.routes=require('./connectivity').routes(values,s.sections);
+            s.routes.analysis=require('./ip-tools').combine(metrics);
             this.docs=documents(s,values);
             this.change();
         };
+        const routeKey=this.routeKey&&this.routeKey();
         function receive(fmt,n,raw){
             if(!active()||!formats.includes(fmt)||typeof n!=='string')return;
             if(++events>400){s.limited=true;return;}
@@ -107,7 +111,7 @@ class Collector{
             const entry=s.sections[n];
             if(fmt==='query'&&values[n]&&values[n].json!==undefined)return;
             let obj;
-            try{obj=sanitize(fmt,raw,n);}catch(e){obj={state:'format'};}
+            try{obj=sanitize(fmt,raw,n,routeKey);}catch(e){obj={state:'format'};}
             if(obj.state==='received'){
                 const size=Buffer.byteLength(JSON.stringify(obj.value));
                 if(size>65536||used+size>524288){s.limited=true;obj={state:'limit'};}
@@ -117,6 +121,7 @@ class Collector{
                     values[n][fmt]=obj.value;
                     if(!hints[n])hints[n]=Object.create(null);
                     hints[n][fmt]=obj.hints;
+                    if(obj.metrics)metrics[fmt]=obj.metrics;
                     counts[n][fmt]={kept:obj.kept,hidden:obj.hidden};
                     entry.state='received';
                 }

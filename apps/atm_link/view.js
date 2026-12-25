@@ -50,6 +50,10 @@ function header(g,m){
         return;
     }
     text(g,(m.chosen?'Линия ':'Авто / линия ')+v.line,1120,47,319,28,C.cyan,'right');
+    if(m.page===0){
+        text(g,m.prepared?'«QR»   /   готовый отчёт':'«Отчёт»   /   все проверки и DNS',1560,47,422,26,C.soft,'right');
+        return;
+    }
     text(g,v.at?'Данные  '+M.pad(d.getHours())+':'+M.pad(d.getMinutes())+':'+M.pad(d.getSeconds()):'Ожидание данных',1560,47,403,28,C.soft,'right');
 }
 function row(g,v,x,y,w,k,key){
@@ -187,7 +191,7 @@ function progress(g,m){
         ['subscription','Настройки подписки SIM'],['mguTrace','Статус трассировки MGU'],
         ['provisioning','MGU  /  53 раздела, режим OTA и доступность сервиса'],['atmProvisioning','ATM2  /  D0D3, D0CE, D25F и публичный APN']];
     bars(g,30,51,32,5,C.cyan,C.line);
-    text(g,'Полный отчёт',87,50,680,36,C.white);
+    text(g,s.withDns?'Максимальный отчёт':'Полный отчёт',87,50,680,36,C.white);
     text(g,s.step===steps.length?'Сверка каталога и счётчиков ACM':'Шаг '+(s.step+1)+' из '+steps.length,1550,50,530,32,C.cyan,'right');
     steps.forEach(([key,title],i)=>{
         const y=77+i*46,active=i===s.step,done=i<s.step,ok=s.results[key]==='ok';
@@ -199,17 +203,19 @@ function progress(g,m){
         const status=active?(s.wait?'Пауза  '+s.wait+' с':key==='provisioning'?'Получено  '+(s.received||0):'Чтение…'):done?(ok?'Готово':'Неполные данные'):'Ожидание';
         text(g,status,1540,y+32,420,27,color,'right');
     });
-    footer(g,m,'QR появится после завершения проверок',
+    const dns=s.observer&&s.observer.dnsProgress&&s.observer.dnsProgress();
+    footer(g,m,dns&&!dns.done?'DNS www.bmw.com    ·    попытка '+dns.round+' из 3    ·    IPv4 и IPv6':'После сбора выберите, открыть ли отчёт по QR',
         'Оставьте приложение открытым. «Экран» отменит сбор. Сохранённый снимок останется на месте.',C.cyan);
 }
 function exportQR(g,m){
     const t=m.transfer,q=t.qr,s=t.status;
+    if(t.confirmation)return shareQuestion(g,m);
     if(!q){
         const messages={
             starting:['Подготовка отчёта','Проверяем точку доступа и запускаем передачу.'],
             wifi:['Включите точку доступа автомобиля','Подключите телефон к Wi-Fi автомобиля. Интернет не нужен.'],
             helper:['Нет связи с ATM Link Report','Проверьте установку ATM Link Report в MGU Store и точку доступа автомобиля.'],
-            expired:['Срок ссылки истёк','Предыдущая ссылка уже не действует. Создайте новый отчёт.'],
+            expired:['Срок ссылки истёк','Предыдущая ссылка уже не действует. Нажмите «QR» для новой ссылки.'],
             size:['Не удалось создать отчёт','Превышен допустимый размер файла.'],
             busy:['Передача уже запущена','Закройте другую передачу ATM Link и повторите попытку.']
         };
@@ -820,7 +826,9 @@ function statusScreen(g,m){
 function connectivityScreen(g,m){
     if(m.profilePage===1)return necemaScreen(g,m);
     if(m.profilePage===2)return ipScreen(g,m);
-    if(m.profilePage===3)return trafficScreen(g,m.lastConnectivity||{backend:{storedIssues:[]}},m);
+    if(m.profilePage===3)return routeScreen(g,m);
+    if(m.profilePage===4)return timelineScreen(g,m);
+    if(m.profilePage===5)return trafficScreen(g,m.lastConnectivity||{backend:{storedIssues:[]}},m);
     const link=require('./connectivity'),v=m.v,pair=m.atmProvisioning||{},prov=m.lastProvision||{};
     const info=link.analyze(v,pair,prov,m.localization||{},m.rows||[],m.now);
     const a=info.publicApn,r=info.routes,c=info.acm,ip=info.ipSummary;
@@ -857,7 +865,7 @@ function connectivityScreen(g,m){
         updateSuccessReported:'MGU сообщает об успешном обновлении',dataOnly:'Канал подключён. Связь с My BMW пока не подтверждена.'};
     footer(g,m,title[info.check]||'Доступность My BMW пока неизвестна',
         a.state==='notRead'?'Нажмите «Отчёт» для чтения APN и маршрутов. «Линия» откроет NECEMA.':
-        '«Линия» откроет NECEMA, затем IP и DNS, затем трафик и ошибки ATM2.',
+        '«Линия» откроет NECEMA, IP и DNS, маршруты, журнал DAS/OTA и трафик.',
         ['registrationDenied','dataDisconnected','bmwChannelDisconnected','noValidCertificatesReported','updateFailed'].includes(info.check)?C.warn:C.cyan);
 }
 
@@ -921,26 +929,97 @@ function necemaScreen(g,m){
     footer(g,m,d.at?(msg[cert.state]||'Нет результата')+'    ·    '+J.stamp(d.at):'Нажмите «Отчёт» для чтения статусов MGU',
         '«Линия» откроет IP и DNS. Дата относится к отчёту. Новая проверка сертификатов не запускается.',C.cyan);
 }
+
 function ipScreen(g,m){
     const d=m.lastConnectivity||{},b=d.backendDiagnostics||{},ip=b.ipSummary||(!d.at&&m.v.ipSummary)||{};
-    const dns=b.dns||{},h=b.http||{},u=b.updates||{},p=b.provisioning||{};
-    const label={unsupported:'Нет поддержки',notRequested:'Без запроса',timeout:'Тайм-аут',failed:dns.error||'Ошибка',
-        resolved:[dns.ipv4?'IPv4':'',dns.ipv6?'IPv6':''].filter(Boolean).join(' + '),empty:'Пустой ответ',format:'Ошибка формата'};
-    const policy=(p.modem||{}).ipVersion;
-    backendPanel(g,30,747,'IP и разрешение имени','MGU',[
-        ['Адреса IPv4 / IPv6',ip.ipv4!=null?ip.ipv4+' / '+ip.ipv6:null,ip.ipv4===0?C.warn:C.white],
-        ['IPv6 link-local / ULA',ip.v6Scope?ip.v6Scope.linkLocal+' / '+ip.v6Scope.uniqueLocal:null],
-        ['Политика модема',({unknown:'Не определена',conflict:'Расхождение'})[policy]||policy],
-        ['Маршруты net / net6',d.routes&&d.routes.net!=null&&d.routes.net6!=null?d.routes.net+' / '+d.routes.net6:null],
-        ['DNS www.bmw.com',label[dns.state]]]);
-    const evt=h.recent&&h.recent[h.recent.length-1];
-    const observed=h.total>0;
-    backendPanel(g,797,773,'Передачи и обновление услуг','MGU',[
+    const dns=b.dns||{},families=dns.families||{};
+    [4,6].forEach((n,i)=>{
+        const id='ipv'+n,f=families[id],scope=ip['v'+n+'Scope']||{};
+        const local=i?scope.uniqueLocal:scope.private;
+        const count=ip[id];
+        const attempts=f&&f.attempts||[];
+        const labels={timeout:'Тайм-аут',failed:'Ошибка',format:'Формат',empty:'Нет адресов',unsupported:'Недоступно'};
+        const last=attempts[attempts.length-1];
+        const label=last?last.state==='resolved'?last.answers+' отв.':last.error||labels[last.state]:null;
+        const result=last?label+' · '+last.elapsedMs+' мс':null;
+        backendPanel(g,i?797:30,i?773:747,'IPv'+n+'    /    '+(i?'AAAA':'A'),d.at?'Отчёт':'MGU',[
+            [ip.declared?'Адреса / типы MGU':'Адреса в MGU',ip.declared?count+' / '+ip.declared[id]:count,
+                count===0||ip.declared&&ip.declared.mismatch?C.warn:C.white],
+            [i?'ULA / link-local':'Частные / link-local',count==null?null:(local||0)+' / '+(scope.linkLocal||0)],
+            [i?'IPv4-mapped / loopback':'CGNAT / loopback',count==null?null:((i?scope.mapped:scope.shared)||0)+' / '+(scope.loopback||0)],
+            ['Успешные DNS-запросы',f?f.successes+' из '+attempts.length:'Без запроса',!f?C.muted:f.successes===attempts.length?C.good:C.warn],
+            ['Последняя попытка',result,last&&last.state==='resolved'?C.good:C.warn]]);
+    });
+    footer(g,m,'«Отчёт» — все проверки, включая DNS для www.bmw.com',
+        'До 10 секунд на попытку. DNS использует сеть MGU. «Линия» откроет маршруты.',C.cyan);
+}
+function routeScreen(g,m){
+    const b=(m.lastConnectivity||{}).backendDiagnostics||{},r=b.routes||{},a=r.analysis||{},diff=r.comparison||{};
+    ['net','net6'].forEach((k,i)=>{
+        const v=a[k],change=diff[k],conflict=(a.conflicts||[]).includes(k);
+        const delta=change?(change.delta>0?'+':'')+change.delta:null;
+        const desc=change?{different:'изменены',same:'совпадают',unverified:'состав неизвестен'}[change.contents]:null;
+        backendPanel(g,i?797:30,i?773:747,'Маршруты IPv'+(i?6:4),k,[
+            ['Всего / распознано',v?v.total+' / '+v.recognized:null],
+            ['Хосты / подсети',v?v.hosts+' / '+v.subnets:null],
+            ['По умолчанию / дубли',v?v.defaults+' / '+v.duplicates:null],
+            [i?'Не распознано / IPv4':'Не распознано / IPv6',v?v.unknown+' / '+v.wrongFamily:null,v&&(v.unknown||v.wrongFamily)?C.warn:C.white],
+            ['К прошлому замеру',conflict?'Разные форматы':change?delta+' · '+desc:diff.state==='baseline'?'Первый замер':null,
+                conflict?C.warn:C.cyan]]);
+    });
+    const title={compared:'Сравнение с '+(diff.previous?J.stamp(diff.previous.at):'—')+'    ·    Изменения DUMM    '+(diff.dummChanges||[]).length,
+        baseline:'Первый замер маршрутов сохранён для сравнения',conflict:'Форматы расходятся. Прошлый замер сохранён.',
+        incomplete:'Недостаточно данных для сравнения'};
+    footer(g,m,b.timeline&&b.timeline.saveFailed?'Ошибка сохранения журнала':title[diff.state]||'Нажмите «Отчёт» для чтения маршрутов',
+        'Из Provisioning MGU. Рабочие маршруты ATM2 неизвестны. «Линия» откроет журнал DAS/OTA.',C.cyan);
+}
+function timelineScreen(g,m){
+    const b=(m.lastConnectivity||{}).backendDiagnostics||{},t=m.timeline||b.timeline||{},h=b.http||{},u=b.updates||{};
+    const rows=(t.events||[]).slice(-5).map(x=>{
+        const text={initial:x.source+' · начало',state:'Источник недоступен',switch:'С '+x.fromSource+' на '+x.source,
+            date:'Дата '+x.date,failure:'Сбой обновления',availability:x.startable?'Обновление доступно':'Запуск недоступен'};
+        return [J.stamp(x.at)+(x.inferred?' *':''),text[x.kind],x.kind==='switch'?C.cyan:x.kind==='failure'?C.warn:C.white];
+    });
+    if(!rows.length)rows.push(['Нет событий',null]);
+    backendPanel(g,30,747,'Журнал DAS / OTA','MGU',rows);
+    const evt=h.recent&&h.recent[h.recent.length-1],observed=h.total>0;
+    backendPanel(g,797,773,'Передачи и обновление услуг','Отчёт',[
         ['События DUMM',observed?h.total:h.state==='subscribed'?'Нет событий':h.state?'Недоступны':null],
         ['HTTP 2xx / 4xx / 5xx',observed?[2,4,5].map(i=>h.classes[i]).join(' / '):null],
         ['Последнее событие',evt?(evt.http?'HTTP '+evt.http:evt.result):null],
-        ['Сбой за 24 часа',u.lastFailure?J.stamp(u.lastFailure.at):u.observations&&u.observations.length?'Не замечен':null,C.warn],
+        ['Сбой на линии за 24 ч',u.lastFailure?J.stamp(u.lastFailure.at):u.observations&&u.observations.length?'Не замечен':null,C.warn],
         ['Связь с My BMW','Не подтверждена',C.soft]]);
-    footer(g,m,'«Снимок» дважды — запрос имени www.bmw.com и новый отчёт',
-        '«Линия» откроет трафик. DNS использует сеть MGU. По событиям DUMM нельзя определить сервис My BMW.',C.cyan);
+    footer(g,m,t.saveFailed?'Ошибка сохранения журнала':'Переключений в журнале: '+(t.switches||0)+(t.lastSwitch?'    ·    Последнее '+J.stamp(t.lastSwitch.at):''),
+        '* Из старого журнала. Смена источника не доказывает загрузку OTA. «Линия» откроет трафик.',C.cyan);
+}
+
+function shareQuestion(g,m){
+    const t=m.transfer,r=t.report,c=r.collection,p=t.confirmation;
+    const diag=r.connectivity.backendDiagnostics,dns=diag.dns||{},f=dns.families;
+    const size=p.bytes?Math.ceil(p.bytes/1024)+' КБ':'';
+    const title=p.error?'Не удалось собрать файл':p.zip?'Передать отчёт по QR?':'Передать JSON по QR?';
+    const kind=c.scope==='maximum'?'Максимальный отчёт':'Полный отчёт';
+    const caption=p.error?(p.error==='size'?'Превышен размер файла':'Ошибка подготовки отчёта'):
+        (p.zip?kind+'    /    ZIP':'ZIP недоступен    /    JSON')+'    ·    '+size;
+    g.roundRect(30,80,1540,193,20,C.panel);
+    text(g,caption,64,126,1030,28,p.error||!p.zip?C.warn:C.cyan);
+    text(g,'Доступ закрыт',1537,126,364,27,C.soft,'right');
+    text(g,title,63,193,1450,51,C.white);
+    const score=k=>f[k].successes+' из '+f[k].attempts.length;
+    const detail=f?'DNS IPv4    '+score('ipv4')+'      /      IPv6    '+score('ipv6'):'Без проверки DNS';
+    text(g,'Полных ответов    '+c.ok+' из '+c.total+'      ·      Разделов MGU    '+(r.provisioning.knownReceived||0)+' из 53      ·      '+detail,
+        65,246,1465,28,C.soft);
+    if(p.error){
+        text(g,'«Экран»    Вернуться к сводке',65,355,1420,37,C.cyan);
+        footer(g,m,'Передача не запускалась','Результаты диагностики доступны на экране «Связь с BMW».',C.warn);
+        return;
+    }
+    for(const [x,key,action,color] of [[30,'QR','Да, показать код',C.cyan],[810,'Экран','Нет, вернуться к сводке',C.soft]]){
+        g.roundRect(x,291,760,91,16,C.panel);
+        g.roundRect(x+17,307,154,58,12,color);
+        text(g,key,x+94,346,146,30,C.base,'center');
+        text(g,action,x+197,347,545,33,C.white);
+    }
+    footer(g,m,'Телефон сможет скачать файл по Wi-Fi автомобиля в течение 10 минут',
+        'PRIVATE в файл не входит. Можно отказаться и вернуться к отчёту кнопкой «QR» до выхода из программы.',C.cyan);
 }

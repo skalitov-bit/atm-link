@@ -178,7 +178,9 @@ png('connectivity',view);
 
 view.profilePage=1;png('necema-empty',view);
 view.profilePage=2;png('ip-empty',view);
-view.profilePage=3;view.lastConnectivity={at:now,traffic:{before:{at:now-12000},after:{at:now},bmw:{state:'difference',receivedBytes:4278,sentBytes:1682}},backend:{snapshotRead:'ok',storedIssues:[{code:7,ecuTime:'2026-12-17T14:30'}]}};
+view.profilePage=3;png('routes-empty',view);
+view.profilePage=4;png('timeline-empty',view);
+view.profilePage=5;view.lastConnectivity={at:now,traffic:{before:{at:now-12000},after:{at:now},bmw:{state:'difference',receivedBytes:4278,sentBytes:1682}},backend:{snapshotRead:'ok',storedIssues:[{code:7,ecuTime:'2026-12-17T14:30'}]}};
 png('traffic',view);
 
 view.profilePage=1;
@@ -188,4 +190,21 @@ view.lastConnectivity.backendDiagnostics={necema:{validBackendCertificatesPresen
     http:{state:'subscribed',total:2,classes:[0,0,1,0,0,1],recent:[{http:503}]},updates:{lastFailure:{at:now}},dns:{state:'notRequested'}};
 view.lastConnectivity.routes=view.lastProvision.routes;
 png('necema',view);
+const bd=view.lastConnectivity.backendDiagnostics;
+const timed={state:'timeout',elapsedMs:10001},good={state:'resolved',answers:2,elapsedMs:158};
+bd.dns={families:{ipv4:{successes:0,attempts:[timed,timed,timed]},ipv6:{successes:2,attempts:[timed,good,good]}}};
 view.profilePage=2;png('ip-dns',view);
+bd.routes={analysis:{net:{total:70,recognized:70,hosts:8,subnets:62,defaults:0,duplicates:1,unknown:0,wrongFamily:0},
+    net6:{total:11,recognized:10,hosts:2,subnets:8,defaults:0,duplicates:0,unknown:1,wrongFamily:0}},
+    comparison:{state:'compared',previous:{at:now-600000},net:{delta:56,contents:'different'},net6:{delta:5,contents:'different'},dummChanges:[1,2,3]}};
+view.profilePage=3;png('routes',view);
+bd.timeline={switches:1,lastSwitch:{at:now},events:[{kind:'failure',inferred:true,at:now-40000},{kind:'initial',source:'DAS',at:now-3500},
+    {kind:'date',date:'14.03.2024',at:now-1000},{kind:'switch',fromSource:'DAS',source:'OTA',at:now-500},{kind:'availability',startable:0,at:now}]};
+view.profilePage=4;png('timeline',view);
+
+view.page=5;view.profilePage=0;view.note='';
+view.transfer={confirmation:{bytes:28162,zip:true},report:{utc:new Date(now).toISOString(),
+    collection:{scope:'maximum',ok:4,total:7},provisioning:{knownReceived:15},connectivity:{backendDiagnostics:bd}}};
+png('confirm-share',view);
+view.transfer.confirmation={error:'size'};png('confirm-error',view);
+view.transfer.confirmation={zip:false,bytes:102400};png('confirm-json',view);

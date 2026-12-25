@@ -83,13 +83,14 @@ async function run(t){
     assert(!t.batch.running);assert(!t.batch.start());
     return t.batch.result;
 }
-async function controllerTest(auto){
+async function controllerTest(auto,withDns){
+    const dns=require('dns'),lookup=dns.lookup,requests=[];
     const base=path.resolve('dist/atm_link/source/javascript');
     const {Canvas}=require('../kit/runtime/canvas');
     const {Share}=require(path.join(base,'share'));
     const original=Share.prototype.open,buttons={};
     const temp=fs.mkdtempSync(path.join(require('os').tmpdir(),'atm-link-flow-'));
-    let show,exported,opens=0;
+    let show,exported,openedPayload,opens=0;
     const testID='20210120-0900-9999-9999-00007';
     const prefix=Buffer.from('TESTCAR1234567890'+testID);
     const t=transport((q,rx)=>{
@@ -103,9 +104,12 @@ async function controllerTest(auto){
     });
     const ctx={signals:Object.assign({},t.adapter,{provisioningChannel:async emit=>({
         formats:{},close(){},meta:async k=>k==='otaID'?testID:{ecu:'MGU',currentProvId:testID,vin:privateId},filter:async names=>{
-            if(auto==='ok')for(const name of names)emit('json',name,'{"enabled":true}');
+            if(auto==='ok')for(const name of names)emit('json',name,name==='routing_table'?'{"net":["192.0.2.0/24"],"net6":["::/0"]}':'{"enabled":true}');
         },query:async()=>({errorInfo:1})
     }),watch:async (iface,instance,cb,log,opts)=>{
+        if(auto==='ok'&&iface.endsWith('.Provisioning')&&cb.provisioningDataState){
+            cb.provisioningDataState(2);cb.provisioningDataState(3);
+        }
         if(auto==='ok'&&iface.endsWith('.DiagcertificateManagement'))return {available:true,readCertificateStatus:async handleOut=>({handleOut,AppErrorType:'DF_OK',STAT_CERTIFICATES:3})};
         if(auto==='ok'&&iface.endsWith('.DUMM')){opts.outcome(403,'HTTP_ERROR');return {listening:true};}
         if(auto&&iface.endsWith('.Telephone')&&Number(instance)===1){
@@ -124,7 +128,9 @@ async function controllerTest(auto){
         }:{};}}),log:{warn(msg){throw Error(msg);}},
         dataDir:temp,canvas:(w,h)=>new Canvas(w,h),ui:{onClick(k,fn){buttons[k]=fn;},
         onVisible(fn){show=on=>fn('MAIN',on);},isVisible:()=>false,image:()=>{}}};
-    Share.prototype.open=function(report){opens++;exported=report;this.status='wifi';};
+    Share.prototype.open=function(report,docs,prepared){
+        opens++;exported=report;openedPayload=prepared;this.status='wifi';
+    };
     try{
         const ctrl=require(path.join(base,'controller')).start(ctx);
         show(true);
@@ -152,7 +158,23 @@ async function controllerTest(auto){
         }
         if(auto){
             await sleep(20);
-            buttons.REPORT();buttons.QR();buttons.REPORT();buttons.SAVE();
+            dns.lookup=(host,o,cb)=>{
+                    requests.push([host,o.family]);
+                    if(o.family===6)cb(null,[{family:6,address:'2001:db8::1'}]);
+                    else cb({code:'ENOTFOUND'});
+                };
+            if(withDns){
+                buttons.PAGE();buttons.PAGE();buttons.LINE();buttons.LINE();
+                buttons.SAVE();assert(!ctrl.state().collection);assert.strictEqual(requests.length,0);
+                buttons.SAVE();assert(ctrl.state().collection.withDns);
+            }else if(auto==='occupied'){
+                buttons.PAGE();buttons.PAGE();buttons.SAVE();
+                assert(!ctrl.state().collection.withDns);
+            }else{
+                buttons.REPORT();
+                assert(ctrl.state().collection.withDns);
+            }
+            buttons.QR();buttons.REPORT();buttons.SAVE();
             assert(ctrl.state().collection);assert(!exported);
             if(auto==='cancel'){
                 buttons.PAGE();assert(!ctrl.state().collection);
@@ -162,8 +184,28 @@ async function controllerTest(auto){
                 assert(!ctrl.state().collection);assert.strictEqual(opens,0);
                 return;
             }
-            for(let i=0;!exported&&i<200;i++)await sleep(50);
+            for(let i=0;!ctrl.state().transfer.confirmation&&i<260;i++)await sleep(50);
+            const question=ctrl.state().transfer;
+            assert(question.confirmation&&question.confirmation.zip&&question.confirmation.bytes>0);
+            assert.strictEqual(question.qr,null);assert.strictEqual(opens,0);
+            assert.strictEqual(question.report.collection.scope,auto==='occupied'?'standard':'maximum');
+            assert.strictEqual(question.report.radioLines.length,2);
+            assert(!JSON.stringify(question.report).includes(privateId));
+            buttons.SAVE();buttons.REPORT();buttons.LINE();buttons.REMOVE();
+            assert(ctrl.state().transfer.confirmation);assert.strictEqual(opens,0);
+            const frames=t.sent.length;
+            if(!withDns){
+                buttons.PAGE();assert.strictEqual(ctrl.state().page,0);assert(ctrl.state().prepared);
+                assert.strictEqual(opens,0);assert(!ctrl.state().transfer.qr);
+                buttons.QR();assert(ctrl.state().transfer.confirmation);assert.strictEqual(opens,0);
+                assert.strictEqual(ctrl.state().transfer.report,question.report);
+            }
+            buttons.QR();
+            assert(!ctrl.state().transfer.confirmation);assert.strictEqual(t.sent.length,frames);
             assert(exported);assert.strictEqual(ctrl.state().page,5);
+            assert(openedPayload.archive&&openedPayload.archive.length===question.confirmation.bytes);
+            assert.deepStrictEqual(JSON.parse(openedPayload.body),JSON.parse(JSON.stringify(question.report)));
+            const originalPayload=openedPayload;
             assert.strictEqual(opens,1);
             assert.strictEqual(exported.current.home,'232003');
             assert.strictEqual(exported.current.code,'25002');
@@ -191,7 +233,16 @@ async function controllerTest(auto){
                 assert.strictEqual(exported.connectivity.traffic.bmw.receivedBytes,1);
                 assert.strictEqual(exported.connectivity.publicApn.ip,'ipv4');
                 const b=exported.connectivity.backendDiagnostics;
-                assert.strictEqual(b.dns.state,'notRequested');
+                if(auto==='ok'){
+                    assert.strictEqual(b.dns.state,'partial');assert.strictEqual(b.dns.timeoutMs,10000);
+                    assert.strictEqual(b.dns.families.ipv4.successes,0);assert.strictEqual(b.dns.families.ipv6.successes,3);
+                    assert.deepStrictEqual(requests.map(k=>k[1]),[4,6,4,6,4,6]);
+                    assert(requests.every(k=>k[0]==='www.bmw.com'));
+                    assert(!JSON.stringify(exported).includes('2001:db8'));
+                }else assert.strictEqual(b.dns.state,'notRequested');
+                assert.strictEqual(b.timeline.switches,1);
+                assert.strictEqual(b.routes.comparison.state,'baseline');
+                assert.strictEqual(b.routes.analysis.net6.defaults,1);
                 assert.strictEqual(b.http.recent[0].http,403);
                 assert.strictEqual(b.certificateCheck.checks.CERTIFICATES,3);
                 assert(!JSON.stringify(exported).includes('test.apn'));
@@ -205,13 +256,15 @@ async function controllerTest(auto){
                 assert.strictEqual(exported.atmProvisioning.originalXmlRead,false);
                 assert.strictEqual(exported.atmProvisioning.mgu.ecu,'MGU');
             }else{
+                assert.strictEqual(exported.connectivity.backendDiagnostics.dns.state,'notRequested');
+                assert.strictEqual(requests.length,0);
                 assert.strictEqual(exported.collection.state,'partial');
                 assert.strictEqual(exported.collection.steps.localization,'occupied');
                 assert.strictEqual(exported.collection.steps.mguTrace,'noInterface');
                 assert.deepStrictEqual(t.sent,['22d26e']);
             }
             const frozen=exported;
-            buttons.QR();assert.strictEqual(exported,frozen);assert.strictEqual(opens,2);
+            buttons.QR();assert.strictEqual(exported,frozen);assert.strictEqual(opens,2);assert.strictEqual(openedPayload,originalPayload);
             if(auto==='ok'){
                 buttons.LINE();assert.strictEqual(ctrl.state().page,16);
                 assert.strictEqual(ctrl.state().frozenSim,frozen.simEvidence);
@@ -220,6 +273,10 @@ async function controllerTest(auto){
                 assert.strictEqual(ctrl.state().lastConnectivity,frozen.connectivity);
             }
             buttons.PAGE();assert.strictEqual(ctrl.state().page,0);
+            assert(ctrl.state().prepared);
+            buttons.QR();assert(ctrl.state().transfer.confirmation);
+            show(false);assert(!ctrl.state().prepared);assert(!ctrl.state().transfer.report);
+            assert.strictEqual(opens,2);
             return;
         }
         buttons.PAGE();buttons.PAGE();assert.strictEqual(ctrl.state().page,19);
@@ -227,6 +284,8 @@ async function controllerTest(auto){
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,2);
         buttons.SAVE();assert(!ctrl.state().collection);
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,3);
+        buttons.LINE();assert.strictEqual(ctrl.state().profilePage,4);
+        buttons.LINE();assert.strictEqual(ctrl.state().profilePage,5);
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,0);
         for(let i=0;i<6;i++)buttons.PAGE();
         assert.strictEqual(ctrl.state().page,7);assert.strictEqual(t.sent.length,0);
@@ -278,9 +337,12 @@ async function controllerTest(auto){
         assert.strictEqual(ctrl.state().localization.state,'idle');
         assert.strictEqual(ctrl.state().subscription.state,'idle');
     }finally{
+        dns.lookup=lookup;
         if(show)show(false);Share.prototype.open=original;
         const file=path.join(temp,'atm-link-history.json');
         if(fs.existsSync(file))fs.unlinkSync(file);
+        const tf=path.join(temp,'atm-link-provisioning-history.json');
+        if(fs.existsSync(tf))fs.unlinkSync(tf);
         fs.rmdirSync(temp);
     }
 }
@@ -310,6 +372,7 @@ async function test(){
     cancel.batch.start();await sleep(80);cancel.batch.cancel();await sleep(400);
     assert.strictEqual(cancel.sent.length,1);assert.strictEqual(cancel.batch.result.state,'cancelled');
     await controllerTest();
+    await controllerTest('ok',true);
     for(const mode of ['statusSafe','statusPrivate','ok','occupied','cancel'])await controllerTest(mode);
     console.log('One-button report: serial reads, QR retry, cancellation, cooldown, partial results OK');
     console.log('Localization: fixed reads, filters, snapshots, timeouts, partial results, privacy and cancellation OK');

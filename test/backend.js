@@ -31,14 +31,6 @@ async function run(){
     cancel.close();await sleep(5);assert.strictEqual(called,1);
     const fail=B.observe({watch:async()=>{throw Error('private');}},false);
     await sleep(5);assert.strictEqual(fail.close().certificateCheck.state,'unavailable');
-    const lookup=fn=>new Promise(done=>B.resolve(done,fn,20));
-    const dns=await lookup((host,opt,cb)=>{
-        assert.strictEqual(host,'www.bmw.com');assert(opt.all);cb(null,[{family:6,address:'2001:db8::1'}]);
-    });
-    assert.strictEqual(dns.state,'resolved');assert(dns.ipv6&&!dns.ipv4);assert(!JSON.stringify(dns).includes('db8'));
-    assert.strictEqual((await lookup(()=>{})).state,'timeout');
-    assert.strictEqual((await lookup((h,o,cb)=>cb({code:'private'}))).error,'other');
-    assert.strictEqual((await lookup(()=>{throw Error();})).state,'unsupported');
     const n=sanitize('json',{necema:{hub:'North America',root_cname:'VehicleBackend-Root-NA-CA1',hub_cert_url:'https://private/path'}},'necema');
     assert.deepStrictEqual(n.hints,{hub:'North America',rootRegion:'NA',hub_cert_url:'https'});assert(!JSON.stringify(n).includes('private'));
     const xml=sanitize('xml','<necema><hub>EMEA_RoW</hub></necema>','necema');

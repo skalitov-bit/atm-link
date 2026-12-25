@@ -101,10 +101,16 @@ async function live(){
     await hu.ui.open('MAIN');await wait(90);eq(hu.subs[phone].length,2);
     await click('SAVE');check(!fs.existsSync(savePath));
     await hu.ui.close('MAIN');
-    await hu.ui.open('MAIN');await click('REPORT');await click('PAGE');await hu.ui.close('MAIN');
+    const dns=require('dns'),lookup=dns.lookup;
+    try{
+        dns.lookup=(host,opts,cb)=>cb(null,[]);
+        await hu.ui.open('MAIN');await click('REPORT');await click('PAGE');await hu.ui.close('MAIN');
+    }finally{dns.lookup=lookup;}
     eq(alerts,[]);check(frame>=11);
     console.log('ID7 kit emulator OK, software frames:',frame,'checks:',n);
     check(JSON.parse(fs.readFileSync(history,'utf8')).some(r=>r.ps===3));
-    fs.unlinkSync(history);fs.rmdirSync(area);
+    const timelineFile=path.join(area,'atm-link-provisioning-history.json');
+    check(JSON.parse(fs.readFileSync(timelineFile,'utf8')).events.some(row=>row.profile===3));
+    fs.unlinkSync(timelineFile);fs.unlinkSync(history);fs.rmdirSync(area);
 }
 unit();live().then(()=>process.exit(0)).catch(e=>{console.error(e.stack);process.exit(1);});

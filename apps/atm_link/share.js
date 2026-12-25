@@ -8,12 +8,37 @@ function page(count,p,hasZip,statusOnly,privateData){
         (privateData?'<strong>Личный файл с полными ответами UDS. Может содержать VIN, IMEI, IMSI и номера SIM. Не публикуйте файл.</strong>':'Личные идентификаторы и полные положительные ответы скрыты.')+
         '</p><a download href="report.json">Скачать JSON</a><p>Запросы выполнены через MGU. Статусы и поля расшифрованы ATM Link. После загрузки закройте QR.</p></html>';
     const summary=p?'<p>Provisioning · '+p.knownReceived+' из '+p.known+' известных разделов. Разделов с открытыми значениями — '+p.usable+'. Скрыто полей — '+p.redacted+'.</p>'+
-        (hasZip?'<a download href="report.zip">Скачать отчёт ZIP</a><p>В connectivity.json собрана диагностика связи BMW. В backend-diagnostics.json доступны статусы NECEMA, IP, DNS и событий HTTP. В mgu-provisioning.json находятся ответы по форматам, режим OTA и доступность сервиса. В atm-provisioning.json — данные ATM2. XML и JSON разделов получены через MGU. Исходных файлов OTA и DAS блока ATM2 в архиве нет.</p>':'<p>Ошибка создания ZIP. Диагностика доступна отдельно.</p>'):'';
+        (hasZip?'<a download href="report.zip">Скачать отчёт ZIP</a><p>В connectivity.json собрана диагностика связи BMW. В backend-diagnostics.json доступны статусы NECEMA и HTTP, проверки IPv4 и IPv6, сравнение маршрутов и журнал DAS/OTA. В mgu-provisioning.json находятся ответы по форматам, режим OTA и доступность сервиса. В atm-provisioning.json — данные ATM2. XML и JSON разделов получены через MGU. Исходных файлов OTA и DAS блока ATM2 в архиве нет.</p>':'<p>Ошибка создания ZIP. Диагностика доступна отдельно.</p>'):'';
 
     return '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
       '<title>ATM Link · Диагностика</title><style>body{background:#071423;color:white;font:18px/1.5 system-ui;margin:10vh auto;max-width:28em;padding:24px}b{color:#52d9ff}a{display:block;color:#071423;background:#52d9ff;padding:16px;border-radius:12px;text-align:center;text-decoration:none;font-weight:bold}p{color:#bfd1e7}</style>'+
-      '<b>ATM LINK &nbsp; / &nbsp; 1.19.0</b><h1>Отчёт о связи</h1><p>Сверка SIM в разделе simEvidence, показания сети и eSIM на момент сбора, сохранённый снимок и журнал. Записей в журнале — '+count+'.</p>'+
+      '<b>ATM LINK &nbsp; / &nbsp; 1.20.1</b><h1>Отчёт о связи</h1><p>Сверка SIM в разделе simEvidence, показания сети и eSIM на момент сбора, сохранённый снимок и журнал. Записей в журнале — '+count+'.</p>'+
       summary+'<a download href="report.json">Скачать диагностику JSON</a><p>В отчёте есть время и коды сетей. Передавайте файл только тем, кому доверяете. Оставьте экран QR открытым до завершения загрузки.</p></html>';
+}
+// Build the files locally. No hotspot, server, lease or URL exists at this stage.
+function prepare(report,docs){
+    let body,archive=null,summary=null;
+    body=JSON.stringify(report,null,2)+'\n';
+    if(Buffer.byteLength(body)>262144)body=JSON.stringify(report)+'\n';
+    if(Buffer.byteLength(body)>262144)return {error:'size'};
+    if(report.provisioning){
+        summary=report.provisioning;
+        if(docs)try{
+            const files={'diagnostics.json':body,
+                'provisioning.xml':docs.xml,'provisioning.json':docs.json,
+                'provisioning-status.json':JSON.stringify(summary,null,2)+'\n'};
+            if(report.connectivity&&report.connectivity.backendDiagnostics)
+                files['backend-diagnostics.json']=JSON.stringify(report.connectivity.backendDiagnostics,null,2)+'\n';
+            if(report.connectivity&&report.connectivity.backendDiagnostics&&report.connectivity.backendDiagnostics.timeline)
+                files['provisioning-timeline.json']=JSON.stringify(report.connectivity.backendDiagnostics.timeline,null,2)+'\n';
+            if(report.connectivity)files['connectivity.json']=JSON.stringify(report.connectivity,null,2)+'\n';
+            if(report.statusLesen)files['status-lesen.json']=JSON.stringify(report.statusLesen,null,2)+'\n';
+            if(docs.details)files['mgu-provisioning.json']=docs.details;
+            if(report.atmProvisioning)files['atm-provisioning.json']=JSON.stringify(report.atmProvisioning,null,2)+'\n';
+            archive=require('./archive').zip(files);
+        }catch(e){archive=null;}
+    }
+    return {body,archive,summary,bytes:archive?archive.length:Buffer.byteLength(body)};
 }
 class Share{
     constructor(options){
@@ -29,7 +54,7 @@ class Share{
         if(this.server){try{this.server.close();}catch(e){}}
         this.server=null;this.clients.forEach(s=>s.destroy());this.clients.clear();
     }
-    async open(report,docs){
+    async open(report,docs,prepared){
         this.close('starting');
         const id=this.epoch,o=this.opts,selected=o.network||hotspot.selected;
         const stop=s=>{if(id===this.epoch)this.close(s);};
@@ -38,24 +63,9 @@ class Share{
             const n=selected();
             if(!n)return stop('wifi');
             const token=require('crypto').randomBytes(16).toString('hex');
-            this.body=JSON.stringify(report,null,2)+'\n';
-            if(Buffer.byteLength(this.body)>262144)this.body=JSON.stringify(report)+'\n';
-            if(Buffer.byteLength(this.body)>262144)return stop('size');
-            if(report.provisioning){
-                this.summary=report.provisioning;
-                if(docs)try{
-                    const files={'diagnostics.json':this.body,
-                        'provisioning.xml':docs.xml,'provisioning.json':docs.json,
-                        'provisioning-status.json':JSON.stringify(this.summary,null,2)+'\n'};
-                    if(report.connectivity&&report.connectivity.backendDiagnostics)
-                        files['backend-diagnostics.json']=JSON.stringify(report.connectivity.backendDiagnostics,null,2)+'\n';
-                    if(report.connectivity)files['connectivity.json']=JSON.stringify(report.connectivity,null,2)+'\n';
-                    if(report.statusLesen)files['status-lesen.json']=JSON.stringify(report.statusLesen,null,2)+'\n';
-                    if(docs.details)files['mgu-provisioning.json']=docs.details;
-                    if(report.atmProvisioning)files['atm-provisioning.json']=JSON.stringify(report.atmProvisioning,null,2)+'\n';
-                    this.archive=require('./archive').zip(files);
-                }catch(e){this.archive=null;}
-            }
+            const payload=prepared||prepare(report,docs);
+            if(payload.error)return stop(payload.error);
+            this.body=payload.body;this.archive=payload.archive;this.summary=payload.summary;
             this.count=report.history.length;this.downloads=0;
             this.filename=(report.statusOnly?(report.privateData?'ATM-Link-PRIVATE-':'ATM-Link-STATUS-'):'ATM-Link-diagnostics-')+report.utc.replace(/[^0-9TZ]/g,'-')+'.json';
             const server=this.server=require('http').createServer((req,res)=>this.respond(req,res));
@@ -102,4 +112,4 @@ class Share{
         send(200,'application/json',this.body);
     }
 }
-module.exports={Share};
+module.exports={Share,prepare};

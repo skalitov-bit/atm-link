@@ -43,31 +43,6 @@ function outcome(o,code,err){
     if(o.recent.length>=12)o.recent.shift();
     o.recent.push({at:Date.now(),http:c||null,result:errorNames[n]});
 }
-const fixedName='www.bmw.com';
-function resolve(finish,lookup,ms){
-    let stopped=false;
-    const end=result=>{
-        if(stopped)return;
-        stopped=true;clearTimeout(timer);finish(Object.assign({target:fixedName,at:Date.now(),source:'MGU.lookup'},result));
-    };
-    const timer=setTimeout(()=>end({state:'timeout'}),ms||4000);
-    try{
-        const fn=lookup||require('dns').lookup;
-        fn(fixedName,{all:true},(err,rows)=>{
-            if(stopped)return;
-            if(err)return end({state:'failed',error:['ENOTFOUND','EAI_AGAIN','ENODATA','EAI_FAIL','ETIMEOUT'].includes(err.code)?err.code:'other'});
-            if(!Array.isArray(rows)||rows.length>128)return end({state:'format'});
-            const families=new Set();
-            for(const r of rows){
-                if(!r||![4,6].includes(r.family)||typeof r.address!=='string'||require('net').isIP(r.address)!==r.family)
-                    return end({state:'format'});
-                families.add(r.family);
-            }
-            end({state:rows.length?'resolved':'empty',ipv4:families.has(4),ipv6:families.has(6)});
-        });
-    }catch(e){end({state:'unsupported'});}
-    return ()=>{stopped=true;clearTimeout(timer);};
-}
 // One bounded observation per full report. Never start a certificate check or a transfer.
 let next=0;
 function observe(signals,withDns){
@@ -84,7 +59,7 @@ function observe(signals,withDns){
         clearTimeout(timer);clearInterval(poll);
         result.certificateCheck=Object.assign({at:Date.now()},r);
     };
-    const stopDns=withDns?resolve(r=>{if(!closed)result.dns=r;}):null;
+    const dnsJob=withDns?require('./dns-check').start(r=>{if(!closed)result.dns=r;}):null;
     function open(iface,instance,opts,ready,fail){
         Promise.resolve().then(()=>closed?null:signals.watch(iface,instance,{},null,opts)).then(ch=>{
             if(closed)return shutdown(ch);
@@ -107,10 +82,11 @@ function observe(signals,withDns){
         poll=setInterval(read,100);read();
     },()=>finish({state:'unavailable'}));
     return {
+        dnsProgress:()=>dnsJob&&dnsJob.progress(),
         pending:()=>!closed&&(active()||result.dns.state==='pending'),
         close(){
             if(!closed){
-                closed=true;clearTimeout(timer);clearInterval(poll);if(stopDns)stopDns();
+                closed=true;clearTimeout(timer);clearInterval(poll);if(dnsJob)dnsJob.cancel();
                 for(const c of channels)shutdown(c);
                 for(const key of ['http','dns','certificateCheck'])if(result[key].state==='pending')result[key].state='unfinished';
                 result.finishedAt=Date.now();
@@ -119,7 +95,7 @@ function observe(signals,withDns){
         }
     };
 }
-module.exports={status,outcome,resolve,observe,checks,codes};
+module.exports={status,outcome,observe,checks,codes};
 
 // Derive only fixed labels before the ordinary provisioning redaction pass.
 function hints(section,tree){

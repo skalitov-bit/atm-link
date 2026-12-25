@@ -19,20 +19,17 @@ function addresses(value){
         let s=row&&row.iPAddress;
         if(s&&typeof s==='object')s=s.value;
         const kind=family(s);
-        out[kind]++;
-        if(kind==='ipv6'){
-            const sc=out.v6Scope||(out.v6Scope={linkLocal:0,uniqueLocal:0,loopback:0,mapped:0,other:0});
-            const addr=s.trim().toLowerCase().split('%')[0];
-            const chunks=addr.replace(/\d+\.\d+\.\d+\.\d+$/,'1:1').split('::');
-            const side=x=>x?x.split(':').map(t=>parseInt(t,16)):[];
-            const l=side(chunks[0]),r=side(chunks[1]);
-            const words=l.concat(Array(8-l.length-r.length).fill(0),r);
-            if((words[0]&0xffc0)===0xfe80)sc.linkLocal++;
-            else if((words[0]&0xfe00)===0xfc00)sc.uniqueLocal++;
-            else if(words.slice(0,7).every(n=>!n)&&words[7]===1)sc.loopback++;
-            else if(words.slice(0,5).every(n=>!n)&&words[5]===65535)sc.mapped++;
-            else sc.other++;
+        if(row&&row.iPProtocolVersion!==undefined){
+            const declared=out.declared||(out.declared={ipv4:0,ipv6:0,noConnection:0,unknown:0,invalid:0,mismatch:0});
+            let value=row.iPProtocolVersion;
+            if(value&&typeof value==='object')value=value.value===undefined?value.name:value.value;
+            const key=[0,'IPV4'].includes(value)?'ipv4':[1,'IPV6'].includes(value)?'ipv6':
+                [2,'NO_IP_CONNECTION'].includes(value)?'noConnection':[3,'UNKNOWN'].includes(value)?'unknown':'invalid';
+            declared[key]++;
+            if((kind==='ipv4'||kind==='ipv6')&&['ipv4','ipv6','noConnection'].includes(key)&&key!==kind)declared.mismatch++;
         }
+        if(kind==='ipv4'||kind==='ipv6')require('./ip-tools').count(out,s.trim());
+        else out[kind]++;
     }
     return out;
 }

@@ -5,7 +5,7 @@ const path=require('path');
 const M=require('./model');
 const V=require('./view');
 const J=require('./journal');
-const {Share}=require('./share');
+const {Share,prepare}=require('./share');
 function readSaved(file) {
     try {
         if(fs.statSync(file).size>2048)return null;
@@ -24,14 +24,16 @@ function readSaved(file) {
 function start(ctx) {
     const ui=ctx.ui, model=new M.Model(), file=path.join(ctx.dataDir,'atm-link-v1.json');
     const subs={},health={}, journal=new J.Journal(path.join(ctx.dataDir,'atm-link-history.json'));
+    const timeline=new (require('./timeline').Timeline)(path.join(ctx.dataDir,'atm-link-provisioning-history.json'),journal.rows);
     const share=new Share();
     const catalog=new (require('./ntrm').Catalog)(()=>{dirty=true;});
     const inbox=new (require('./inbox').Inbox)(ctx.signals,()=>{dirty=true;});
     const reader=new (require('./d26e').Reader)(ctx.signals,()=>{dirty=true;});
     const batch=new (require('./localization').Batch)(ctx.signals,()=>{dirty=true;});
     const probe=new (require('./subscription').Probe)(()=>{dirty=true;});
-    const provision=new (require('./provisioning').Collector)(ctx.signals,()=>{dirty=true;});
+    const provision=new (require('./provisioning').Collector)(ctx.signals,()=>{dirty=true;},null,()=>timeline.key);
     const atmProv=new (require('./atm-provisioning').Pair)(ctx.signals,()=>{dirty=true;});
+    let staged=null,asking=false;
     let lastConnectivity=null,lastProvision=null,frozenSim=null,report=null,qr=null,qrValue='',lastStatus='',lastCount=0;
     function sample(now){
         const a=model.view(now,1),b=model.view(now,2);
@@ -40,7 +42,23 @@ function start(ctx) {
     }
     function stopShare(keep){
         if(!keep)provision.reset();
-        share.close();report=null;qr=null;qrValue='';
+        asking=false;share.close();report=null;qr=null;qrValue='';
+    }
+    function askToShare(){
+        report=staged.report;page=5;profilePage=0;asking=true;dirty=true;
+    }
+    function openPrepared(){
+        if(!staged||staged.report!==report||staged.payload.error)return;
+        asking=false;qr=null;qrValue='';dirty=true;
+        share.open(report,null,staged.payload);
+    }
+    function radioSnapshot(now){
+        return [1,2].map(line=>{
+            const v=model.view(now,line,health),row=J.clean(v);
+            const out={line,fields:v.counts['Telephone'+line]||0};
+            for(const k of ['sim','cs','ps','rat','rssi','code','home'])if(row[k]!==undefined)out[k]=row[k];
+            return out;
+        });
     }
     function freeze(v,now,collection,traffic,observations){
         stopShare(!!collection);sample(now);journal.flush(now,true);
@@ -50,8 +68,22 @@ function start(ctx) {
         if(collection)report.connectivity=require('./connectivity').analyze(v,atmProv.result,provision.result,batch.result,journal.rows,now);
         if(collection){report.connectivity.traffic=traffic;
             report.connectivity.backendDiagnostics=B.summary(observations,v,provision.result,journal.rows,now,report.connectivity);
+            const diag=report.connectivity.backendDiagnostics;
+            diag.routes.analysis=report.connectivity.routes.analysis;
+            diag.routes.comparison=timeline.compare(report.connectivity.routes,v,now);
+            timeline.flush(now,true);
+            diag.timeline=timeline.summary();
             lastConnectivity=report.connectivity;report.statusLesen=require('./status-lesen').safeReport(reader.result,atmProv.result,report.simEvidence);lastProvision=provision.result;report.collection=collection;report.provisioning=provision.result;}
-        share.open(report,provision.docs);
+        if(collection){
+            report.radioLines=radioSnapshot(now);
+            let payload;
+            try{payload=prepare(report,provision.docs);}catch(e){payload={error:'format'};}
+            staged={report,payload};
+            askToShare();
+        }else{
+            report.provisioningTimeline=timeline.summary();
+            share.open(report);
+        }
     }
     let saved=readSaved(file),chosen=0,profilePage=0,page=0,visible=false,init=false;
     let pending='',deadline=0,note='',noteUntil=0,dirty=true,lastRender=0,beat=null,poll=null;
@@ -64,7 +96,7 @@ function start(ctx) {
         const simEvidence=require('./sim-evidence').analyze(v,results.d26e,results,now);
         const statusLesen=statusApi.summary(results,simEvidence,raw);
         // Keep private frames only in the short-lived local download, never in the UI model.
-        report={app:'ATM Link',version:'1.19.0',utc:new Date(now).toISOString(),
+        report={app:'ATM Link',version:'1.20.1',utc:new Date(now).toISOString(),
             history:[],simEvidence,statusOnly:true,privateData:!!raw,
             matched:statusLesen.network310170.seenIn,
             successful:Object.keys(statusLesen.jobs).filter(k=>statusLesen.jobs[k].JOB_STATUS==='POSITIVE').length};
@@ -110,7 +142,7 @@ function start(ctx) {
             if(!v.code||!v.home||!M.ok(v.ps)||!M.ok(v.cs))s.results.network='partial';
             const ok=keys.filter(k=>s.results[k]==='ok').length;
             run=null;page=5;profilePage=0;dirty=true;
-            freeze(v,now,{mode:'automatic',startedAt:s.start,finishedAt:now,line:s.line,
+            freeze(v,now,{mode:'automatic',scope:s.withDns?'maximum':'standard',dnsRequested:s.withDns,startedAt:s.start,finishedAt:now,line:s.line,
                 state:ok===keys.length?'ok':'partial',ok,total:keys.length,steps:s.results},require('./connectivity').traffic(s.before,s.after),s.observer.close());
             return;
         }
@@ -134,14 +166,15 @@ function start(ctx) {
                 qrValue=value;
             }
         }
-        return {now,frozenSim,lastProvision,lastConnectivity,statusReads:statusReads.status,v:model.view(now,run&&run.line||chosen,health),collection:run,atmProvisioning:atmProv.result,page:page,profilePage:profilePage,d26e:reader.result,localization:batch.result,subscription:probe.result,inbox:inbox.summary(),ntrm:catalog.summary(),rows:journal.rows,failed:journal.failed,
-            transfer:{qr:share.url?qr:null,report:report,status:share.status,downloads:share.downloads,
+        return {now,frozenSim,prepared:!!staged&&!staged.payload.error,lastProvision,lastConnectivity,timeline:page===19?timeline.summary():null,statusReads:statusReads.status,v:model.view(now,run&&run.line||chosen,health),collection:run,atmProvisioning:atmProv.result,page:page,profilePage:profilePage,d26e:reader.result,localization:batch.result,subscription:probe.result,inbox:inbox.summary(),ntrm:catalog.summary(),rows:journal.rows,failed:journal.failed,
+            transfer:{qr:share.url?qr:null,report:report,status:share.status,
+               confirmation:asking?{zip:!!staged.payload.archive,bytes:staged.payload.bytes,error:staged.payload.error}:null,downloads:share.downloads,
                left:Math.max(0,Math.ceil((share.expires-now)/1000))},saved:saved,chosen:chosen,health:health,note:now<noteUntil?note:''};
     }
     function render(force){
         if(!visible)return;
         const now=Date.now();
-        sample(now);journal.flush(now,false);
+        sample(now);journal.flush(now,false);timeline.flush(now,false);
         if(run)advance(now);
         if(page===5){
             if(lastStatus!==share.status||lastCount!==share.downloads)dirty=true;
@@ -164,6 +197,19 @@ function start(ctx) {
         if(run){
             if(k==='PAGE'){cancelRun();show('Сбор отменён');}
             render(true);return;
+        }
+        if(asking){
+            if(k==='QR'&&!staged.payload.error)openPrepared();
+            else if(k==='PAGE'){
+                const ok=!staged.payload.error;
+                stopShare();page=0;profilePage=0;
+                if(!ok)staged=null;
+                show(ok?'Доступ закрыт. «QR» вернёт готовый отчёт.':'Передача не запускалась');
+            }
+            render(true);return;
+        }
+        if(page===0&&staged&&k==='QR'){
+            askToShare();render(true);return;
         }
         if(page===18){
             if(statusReads.job){
@@ -190,18 +236,18 @@ function start(ctx) {
             frozenSim=report.simEvidence;
             stopShare();page=16;profilePage=0;render(true);return;
         }
-        if(page===19&&k==='LINE'){profilePage=(profilePage+1)%4;refresh();render(true);return;}
+        if(page===19&&k==='LINE'){profilePage=(profilePage+1)%6;refresh();render(true);return;}
         if(page===16)frozenSim=null;
         if(page===17&&k==='LINE'){show('Разделы MGU общие для обеих линий');render(true);return;}
         if(k==='REPORT'||((page===17||page===19)&&(k==='SAVE'||k==='QR'))){
             if(busy()){show('Дождитесь текущей проверки');render(true);return;}
-            const withDns=page===19&&profilePage===2&&k==='SAVE';
-            if(withDns&&!confirm){
+            const withDns=k==='REPORT'||(page===19&&profilePage===2&&k==='SAVE');
+            if(withDns&&k==='SAVE'&&!confirm){
                 pending=k;deadline=now+5500;
-                show('Ещё раз «Снимок» для запроса имени www.bmw.com и полного отчёта');
+                show('Ещё раз «Снимок» для трёх проверок www.bmw.com по IPv4 и IPv6');
                 render(true);return;
             }
-            stopShare();lastConnectivity=null;lastProvision=null;page=0;profilePage=0;
+            staged=null;stopShare();lastConnectivity=null;lastProvision=null;page=0;profilePage=0;
             checks.forEach(c=>c.reset());
             catalog.start();
             run={withDns,start:now,step:0,results:{}};
@@ -270,7 +316,7 @@ function start(ctx) {
                 stopShare();page=0;
             }else if(page===5&&report&&report.collection){
                 // Retry a failed Wi-Fi transfer with the same diagnostic results.
-                qr=null;qrValue='';share.open(report,provision.docs);
+                openPrepared();
             }else{page=5;freeze(v,now);}
             render(true);return;
         }
@@ -280,15 +326,15 @@ function start(ctx) {
                 if(page===14)catalog.start();}
             profilePage=0;
         }else if(page===5){
-            if(k==='SAVE'){if(report&&report.collection){qr=null;qrValue='';share.open(report,provision.docs);}else freeze(v,now);}
+            if(k==='SAVE'){if(report&&report.collection){openPrepared();}else freeze(v,now);}
             else {stopShare();page=0;}
             render(true);return;
         }
         if(page===4&&k==='REMOVE'){
-            if(!journal.rows.length&&!batch.observations.length)show('Журнал пуст');
+            if(!journal.rows.length&&!batch.observations.length&&!timeline.rows.length&&!timeline.baseline)show('Журнал пуст');
             else if(!confirm){pending=k;deadline=now+5500;show('Ещё раз «Удалить» для очистки журнала');}
             else {
-                try{journal.clear();batch.observations=[];show('Журнал очищен');}
+                try{journal.clear();timeline.clear();staged=null;lastConnectivity=null;batch.observations=[];show('Журнал очищен');}
                 catch(e){show('Ошибка очистки журнала');}
             }
             render(true);return;
@@ -346,6 +392,7 @@ function start(ctx) {
                 const now=Date.now();
                 delete health[s.key+'#'+f];
                 model.put(s,f,val,now);
+                if(s.name==='Provisioning')timeline.observe(now,M.parse(f,val));
                 sample(now);
                 health[s.key]='ok';dirty=true;
             };});
@@ -356,7 +403,7 @@ function start(ctx) {
                 }
             },availability:a=>{
                 health[s.key]=a?'ready':'offline';
-                if(!a){model.drop(s);s.fields.forEach(f=>delete health[s.key+'#'+f]);}
+                if(!a){if(s.name==='Provisioning')timeline.reset();model.drop(s);s.fields.forEach(f=>delete health[s.key+'#'+f]);}
                 dirty=true;
             }};
             Promise.resolve().then(()=>ctx.signals.watch(s.iface,s.instance,cb,ctx.log,opts)).then(h=>{
@@ -370,11 +417,11 @@ function start(ctx) {
         if(visible===on)return;
         if(!on){
             if(run)cancelRun();
-            sample(Date.now());journal.flush(Date.now(),true);
-            lastConnectivity=null;lastProvision=null;statusReads.reset();stopShare();atmProv.reset();reader.reset();batch.reset();probe.reset();inbox.reset();catalog.cancel();if(page===5)page=0;
+            sample(Date.now());journal.flush(Date.now(),true);timeline.flush(Date.now(),true);
+            staged=null;lastConnectivity=null;lastProvision=null;statusReads.reset();stopShare();atmProv.reset();reader.reset();batch.reset();probe.reset();inbox.reset();catalog.cancel();if(page===5)page=0;
         }
         require('./sim-evidence').reset();
-        frozenSim=null;visible=on;pending='';note='';model.reset();journal.reset();profilePage=0;
+        frozenSim=null;visible=on;pending='';note='';model.reset();journal.reset();timeline.reset();profilePage=0;
         Object.keys(health).forEach(k=>{if(k.indexOf('#')>=0)delete health[k];});
         if(on){
             if(page===14)catalog.start();

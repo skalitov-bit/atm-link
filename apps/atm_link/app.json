@@ -1,10 +1,10 @@
 {
   "id": "atm_link",
-  "version": "1.19.0",
+  "version": "1.20.1",
   "title": "ATM Link",
   "loggingId": "ATML",
   "vendor": "custom",
-  "description": "Диагностика NECEMA, привязок и обновлений BMW. Семейства IP, проверка DNS по запросу и события HTTP в отчёте по QR.",
+  "description": "Максимальный отчёт одной кнопкой. Проверки ATM2, MGU, IPv4, IPv6 и DNS. Передача по QR после подтверждения.",
   "mguHmi": [
     "ID7"
   ],

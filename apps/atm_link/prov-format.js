@@ -66,7 +66,7 @@ function parseXML(s){
     if(stack.length||!Object.keys(root).length)invalid();
     return root;
 }
-function sanitize(format,raw,section){
+function sanitize(format,raw,section,routeKey){
     if(raw===null||raw===undefined||raw==='')return {state:'empty'};
     if(typeof raw==='string'&&(raw.length>65536||Buffer.byteLength(raw)>65536))return {state:'limit'};
     let count=0,hidden=0,kept=0;
@@ -118,6 +118,7 @@ function sanitize(format,raw,section){
     const result={state:'received',value,hidden,kept};
     const hints=require('./backend').hints(section,tree);
     if(hints)result.hints=hints;
+    if(section==='routing_table')result.metrics=require('./ip-tools').analyze(tree,routeKey);
     return result;
 }
 function esc(s){
