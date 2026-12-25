@@ -95,7 +95,10 @@ class Pair{
             if(!active())return;
             clearTimeout(job.timer);this.job=null;
             const data=summary(pair,meta||{});
-            if(readIdentity)data.d25f=pair.d25f||{state:'skipped'};
+            if(readIdentity){
+                data.d25f=pair.d25f||{state:'skipped'};
+                data.e405=pair.e405||{state:'skipped'};
+            }
             const ok=(!readIdentity||data.d25f.state==='ok')&&data.d0ce.state==='ok'&&data.d0d3.state==='ok'&&data.comparison.current!=='unavailable';
             this.result=Object.assign({at:now,finishedAt:Date.now(),state:ok?'ok':
                 data.d0ce.state==='ok'||data.d0d3.state==='ok'?'partial':'failed'},data);
@@ -125,7 +128,13 @@ class Pair{
                 if(reader.job){this.change();return;}
                 job.reader=null;
                 const r=pair[key]=reader.result;
-                if(key==='d25f'){complete();return;}
+                if(key==='e405'){complete();return;}
+                if(key==='d25f'){
+                    if(r.state==='ok'||r.state==='format'||r.state==='empty'||(r.state==='rejected'&&[17,49].includes(r.nrc)))
+                        job.timer=setTimeout(()=>read('e405'),350);
+                    else complete();
+                    return;
+                }
                 if(key==='d0ce'){
                     if(!readIdentity||require('./status-lesen').blocked(r))complete();
                     else job.timer=setTimeout(()=>read('d25f'),350);

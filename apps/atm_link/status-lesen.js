@@ -6,7 +6,8 @@ function euicc(b){
     const text=b.toString('latin1').replace(/[\x00\xff ]+$/g,'').trim();
     const placeholder=!text||/^(0+|[fF]+)$/.test(text);
     const digits=/^\d+$/.test(text);
-    return {state:placeholder?'empty':digits?'ok':'format',payloadLength:b.length,
+    const padded=/^\d{19}f$/i.test(text);
+    return {state:placeholder?'empty':digits||padded?'ok':'format',payloadLength:b.length,padded,
         textLength:text.length,digits,placeholder};
 }
 function hex(b){return b.toString('hex').toUpperCase().replace(/(..)(?=.)/g,'$1 ');}
@@ -70,7 +71,7 @@ function record(key,r,reply,full){
                 }
             }
         }
-        if(key==='d25f')row.euicc={digits:r.digits,placeholder:r.placeholder,textLength:r.textLength};
+        if(key==='d25f')row.euicc={padded:r.padded,digits:r.digits,placeholder:r.placeholder,textLength:r.textLength};
     }
     if(r.tasu)row.transport=r.tasu;
     if(!full)digests.set(r,row);

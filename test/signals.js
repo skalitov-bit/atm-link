@@ -49,6 +49,11 @@ async function run(){
     assert.strictEqual(model.view(10,1).fields,0);assert.strictEqual(calls,5);
     online=true;connection(true);await tick();assert.strictEqual(calls,10);
     assert.strictEqual(model.view(10,1).rat,7);
+    let countReads=0;
+    mock.callMethod=(name,args)=>{assert.strictEqual(name,'getTransferCount');assert.strictEqual(Object.keys(args).length,0);countReads++;return {transferCounts:[]};};
+    const channel=await mod.exports.watch(m.services.ACM.iface,'1',{},null,{active:()=>true});
+    assert.strictEqual((await channel.transferCounts(()=>true)).transferCounts.length,0);
+    await assert.rejects(channel.transferCounts(()=>false));assert.strictEqual(countReads,1);
     console.log('Mock SOME/IP OK: fetch, notification, visibility, loss, return');
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

@@ -47,7 +47,7 @@ function errorState(code){
 function receive(v,key){
     key=key||'d26e';
     const prov=key==='d0ce'||key==='d0d3';
-    const sid=key==='d26e'||key==='d25f'||prov?0x22:(key==='download'||key==='switch')?0x31:0x19;
+    const sid=key==='d26e'||key==='d25f'||key==='e405'||prov?0x22:(key==='download'||key==='switch')?0x31:0x19;
     if(!v)return null;
     const failure=errorState(v.errorCode);
     if(failure)return failure;
@@ -59,6 +59,10 @@ function receive(v,key){
     if(b[9]===0x7f&&b[10]===sid){
         if(b.length!==12)return {state:'format'};
         return b[11]===0x78?null:{state:'rejected',nrc:b[11]};
+    }
+    if(key==='e405'){
+        if(b[9]!==0x62||b[10]!==0xe4||b[11]!==0x05)return null;
+        return require('./connectivity').decodeAPN(b.slice(12));
     }
     if(key==='d25f'){
         if(b[9]!==0x62||b[10]!==0xd2||b[11]!==0x5f)return null;
@@ -95,7 +99,7 @@ class Reader{
             clearTimeout(job.timer);
             if(job.channel)job.channel.close();
             const at=Date.now();
-            this.result=this.key==='d0ce'?Object.assign(r,{at}):Object.assign({at},r);
+            this.result=(this.key==='d0ce'||this.key==='e405')?Object.assign(r,{at}):Object.assign({at},r);
             if(job.tasu){
                 job.tasu.elapsedMs=Math.max(0,at-job.begin);
                 this.result.tasu=job.tasu;

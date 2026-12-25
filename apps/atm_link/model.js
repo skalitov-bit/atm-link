@@ -60,6 +60,13 @@ function parse(field,raw) {
     case 'currentNetworkOperator':
         return {rat:decode('AccessTechnologyEnum',get(v,'accessTechnology')),alpha:safe(get(get(v,'networkOperator'),'datatypeRef'))};
     case 'lockState':return {sim:decode('LockStateEnum',v)};
+    case 'ipAddress':return {ipSummary:require('./connectivity').addresses(v)};
+    case 'dataConnectionStatus':return {acmStatus:decode('ACMConnectionStatus',get(v,'status')),
+        acmDevice:decode('ACMDeviceType',get(v,'device')),acmTech:decode('ACMAccessTechnology',get(v,'technology'))};
+    case 'validBackendCertificatesPresent':{
+        const b=scalar(v);
+        return {backendCerts:[true,1,'1','true'].includes(b)?true:[false,0,'0','false'].includes(b)?false:null};
+    }
     case 'dataConnectionState':return {data:decode('DataConnectionStateEnum',v)};
     case 'provisioningDataState':return {profile:decode('ProvisioningDataState',v)};
     case 'provisioningUpdateState':return {update:decode('ProvisioningUpdateState',v)};

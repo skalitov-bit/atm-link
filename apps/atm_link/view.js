@@ -37,12 +37,12 @@ function header(g,m){
     bars(g,30,51,32,5,C.cyan,C.line);
     text(g,'ATM LINK',87,50,189,34,C.white);
     g.fillRect(277,19,2,36,C.line);
-    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E','Локализация','Подписка SIM','Регистрация','Входящие SMS','Сети РФ','B7F314','NTRM / REG','ID Provisioning','Сверка SIM','Разделы MGU','STATUS_LESEN'][m.page],307,50,305,34,C.white);
-    const pos=m.page===5?18:m.page===18?1:m.page>5?m.page:m.page?m.page+1:0;
-    for(let i=0;i<19;i++)g.roundRect(614+13*i,32,10,7,3,i===pos?C.cyan:C.line);
+    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E','Локализация','Подписка SIM','Регистрация','Входящие SMS','Сети РФ','B7F314','NTRM / REG','ID Provisioning','Сверка SIM','Разделы MGU','STATUS_LESEN','Связь с BMW'][m.page],307,50,305,34,C.white);
+    const pos=m.page===5?19:m.page===18?1:m.page===19?2:m.page>5?m.page+1:m.page?m.page+2:0;
+    for(let i=0;i<20;i++)g.roundRect(614+13*i,32,10,7,3,i===pos?C.cyan:C.line);
     if(m.page>=6){
         text(g,'Только чтение',1120,47,319,28,C.cyan,'right');
-        text(g,m.page===18?'ATM2   /   UDS 22':m.page===17?'Provisioning   /   ID7':m.page===16?(m.frozenSim?'Отчёт':'Сейчас')+'   /   Линия '+(m.frozenSim||v).line:m.page===15?'ATM2   /   MGU':m.page===14?'MGU   /   ATM2':m.page===13?'ATM2   /   Память событий':m.page===12?'Линия '+v.line+'   /   MCC 250':m.page===11?'ATM2   /   SMS':m.page===10?'Линия '+v.line+'   /   ATM2':m.page===9?'MGU   /   Provisioning':m.page===8?'ATM2   /   SIM':m.page===7?'Диагностика SIM':'Профили и модем',1560,47,403,28,C.soft,'right');
+        text(g,m.page===19?'ATM2   /   MGU':m.page===18?'ATM2   /   UDS 22':m.page===17?'Provisioning   /   ID7':m.page===16?(m.frozenSim?'Отчёт':'Сейчас')+'   /   Линия '+(m.frozenSim||v).line:m.page===15?'ATM2   /   MGU':m.page===14?'MGU   /   ATM2':m.page===13?'ATM2   /   Память событий':m.page===12?'Линия '+v.line+'   /   MCC 250':m.page===11?'ATM2   /   SMS':m.page===10?'Линия '+v.line+'   /   ATM2':m.page===9?'MGU   /   Provisioning':m.page===8?'ATM2   /   SIM':m.page===7?'Диагностика SIM':'Профили и модем',1560,47,403,28,C.soft,'right');
         return;
     }
     if(m.page===5){
@@ -118,7 +118,7 @@ function compare(g,m){
 function sources(g,m){
     const v=m.v;
     const items=[['Telephone1','Линия 1','Карта, регистрация, оператор, сигнал',4],['Telephone2','Линия 2','Карта, регистрация, оператор, сигнал',4],
-      ['DataCommunication1','Канал данных','Состояние соединения',1],['Provisioning1','Профиль','Источник, дата, обновление, старт, тест',5],
+      ['DataCommunication1','Канал данных','Состояние соединения, адреса IP',2],['Provisioning1','Профиль','Источник, дата, обновление, старт, тест',5],
       ['RemoteServices1','RemoteServices','LSC, F-статус, дилер, 360, поиск',6]];
     items.forEach((a,i)=>{
         const x=30,y=82+i*61,c=v.counts[a[0]],s=m.health[a[0]];
@@ -135,7 +135,7 @@ function draw(g,m){
     g.clear(C.base);
     if(m.collection){progress(g,m);return;}
     header(g,m);
-    [summary,compare,sources,details,journal,exportQR,esim,atmProfiles,localization,subscription,registration,incoming,networks,simFault,registrationTrace,atmComparison,simCheck,provisioningScreen,statusScreen][m.page](g,m);
+    [summary,compare,sources,details,journal,exportQR,esim,atmProfiles,localization,subscription,registration,incoming,networks,simFault,registrationTrace,atmComparison,simCheck,provisioningScreen,statusScreen,connectivityScreen][m.page](g,m);
 }
 module.exports={draw,bars,faultPages};
 
@@ -185,10 +185,10 @@ function progress(g,m){
     const steps=[['network','Сеть и eSIM'],['d26e','Профили ATM2  /  D26E'],
         ['localization','Локализация, регистрация и ошибки ATM2'],
         ['subscription','Настройки подписки SIM'],['mguTrace','Статус трассировки MGU'],
-        ['provisioning','MGU  /  53 раздела, режим OTA и доступность сервиса'],['atmProvisioning','ATM2  /  D0D3, D0CE, D25F и сравнение ID']];
+        ['provisioning','MGU  /  53 раздела, режим OTA и доступность сервиса'],['atmProvisioning','ATM2  /  D0D3, D0CE, D25F и публичный APN']];
     bars(g,30,51,32,5,C.cyan,C.line);
     text(g,'Полный отчёт',87,50,680,36,C.white);
-    text(g,s.step===steps.length?'Сверка каталога MGU':'Шаг '+(s.step+1)+' из '+steps.length,1550,50,530,32,C.cyan,'right');
+    text(g,s.step===steps.length?'Сверка каталога и счётчиков ACM':'Шаг '+(s.step+1)+' из '+steps.length,1550,50,530,32,C.cyan,'right');
     steps.forEach(([key,title],i)=>{
         const y=77+i*46,active=i===s.step,done=i<s.step,ok=s.results[key]==='ok';
         const color=active?C.cyan:done?(ok?C.good:C.warn):C.muted;
@@ -815,4 +815,77 @@ function statusScreen(g,m){
         '«Снимок» — отчёт без личных номеров. Дважды «Линия» — полный ответ.',
         reading?'«Экран» отменит сбор. После завершения откроется QR.':
         'Личный файл содержит VIN и идентификаторы SIM. Сначала подключите телефон к Wi-Fi автомобиля.',reading?C.cyan:C.warn);
+}
+
+function connectivityScreen(g,m){
+    if(m.profilePage&&m.lastConnectivity)return trafficScreen(g,m.lastConnectivity,m);
+    const link=require('./connectivity'),v=m.v,pair=m.atmProvisioning||{},prov=m.lastProvision||{};
+    const info=link.analyze(v,pair,prov,m.localization||{},m.rows||[],m.now);
+    const a=info.publicApn,r=info.routes,c=info.acm,ip=info.ipSummary;
+    const none='—',yes=b=>b===true||b===1?'Да':b===false||b===0?'Нет':none;
+    const count=x=>Number.isInteger(x)?String(x):none;
+    function item(x,i,k,t,color){
+        const y=187+52*i;
+        text(g,k,x+25,y,212,26,C.soft);
+        text(g,t,x+474,y,232,28,t===none?C.muted:color||C.white,'right');
+    }
+    outline(g,30,499,'Канал данных','MGU');
+    item(30,0,'Регистрация',M.label(v,'ps'),lineColor('ps',v.ps));
+    item(30,1,'Соединение',M.label(v,'data'),lineColor('data',v.data));
+    item(30,2,'IP v4 / v6',ip&&ip.ipv4+ip.ipv6+ip.empty>0?ip.ipv4+' / '+ip.ipv6:none);
+    const devices={BMW:'BMW',customer:'Клиент'};
+    item(30,3,'ACM · '+(devices[c.device]||'?'),{connected:'Подключён',disconnected:'Отключён',noDevice:'Нет устройства',ecall:'eCall',unknown:'Неизвестно'}[c.connection]||none,
+         c.connection==='connected'?C.good:C.warn);
+    outline(g,550,499,'Публичный APN','E405');
+    const apn=link.displayName(pair.e405)||{inactive:'Неактивен',empty:'Пусто',hidden:'Скрыто'}[a.apn]||
+        (a.nrc!=null?'NRC '+a.nrc.toString(16).toUpperCase():
+        {timeout:'Нет ответа',format:'Формат неизвестен',occupied:'Канал занят',skipped:'Пропущено',notRead:none}[a.state]||'Недоступно');
+    item(550,0,'Имя APN',apn,C.cyan);
+    item(550,1,'Публичный IP',{ipv4:'IPv4',ipv6:'IPv6',empty:'Не указан'}[a.ip]||none);
+    item(550,2,'Служебный APN','Нет данных',C.muted);
+    item(550,3,'MGU · net / net6',r.net==null&&r.net6==null?none:count(r.net)+' / '+count(r.net6),r.disagreement?C.warn:C.white);
+    outline(g,1070,500,'Сервисы BMW','ID7');
+    item(1070,0,'Сертификаты',yes(v.backendCerts),v.backendCerts===false?C.warn:C.white);
+    item(1070,1,'Обновление',M.label(v,'update'),lineColor('update',v.update));
+    item(1070,2,'Можно начать',yes(v.startable));
+    item(1070,3,'Отправка LSC',M.label(v,'send'));
+    const title={registrationDenied:'Сеть отклонила регистрацию данных',dataDisconnected:'Канал данных отключён',
+        bmwChannelDisconnected:'ACM сообщает об отключении канала BMW',noValidCertificatesReported:'MGU не подтверждает наличие действующих сертификатов',
+        updateFailed:'MGU сообщает об ошибке обновления сервисов',updating:'MGU обновляет сервисы',
+        updateSuccessReported:'MGU сообщает об успешном обновлении',dataOnly:'Канал подключён. Связь с My BMW пока не подтверждена.'};
+    footer(g,m,title[info.check]||'Доступность My BMW пока неизвестна',
+        a.state==='notRead'?'Нажмите «Отчёт» для чтения APN и маршрутов. «Линия» обновит показания MGU.':
+        '«Линия» покажет трафик ACM и ошибки из отчёта. APN и маршруты измерены при сборе.',
+        ['registrationDenied','dataDisconnected','bmwChannelDisconnected','noValidCertificatesReported','updateFailed'].includes(info.check)?C.warn:C.cyan);
+}
+
+function trafficScreen(g,d,m){
+    const t=d.traffic||{},first=t.before||{},last=t.after||{},back=d.backend;
+    const duration=last.at>=first.at?Math.round((last.at-first.at)/1000)+' с':'—';
+    outline(g,30,747,'Трафик ACM за время сбора',duration);
+    outline(g,797,773,'Память ошибок ATM2','03178A');
+    const bytes=n=>n>=1048576?(n/1048576).toFixed(1)+' МиБ':n>=1024?(n/1024).toFixed(1)+' КиБ':n+' Б';
+    text(g,'Канал',56,191,181,26,C.soft);
+    text(g,'Получено',502,191,222,26,C.soft,'right');
+    text(g,'Отправлено',748,191,233,26,C.soft,'right');
+    ['bmw','customer'].forEach((key,i)=>{
+        const x=t[key],y=253+i*68;
+        text(g,i?'Клиент':'BMW',56,y,190,32,C.white);
+        if(!x||x.state!=='difference'){
+            text(g,x?'Счётчики несопоставимы':'Нет двух замеров',748,y,453,27,C.muted,'right');return;
+        }
+        text(g,bytes(x.receivedBytes),502,y,222,33,x.receivedBytes?C.cyan:C.soft,'right');
+        text(g,bytes(x.sentBytes),748,y,233,33,x.sentBytes?C.cyan:C.soft,'right');
+    });
+    const mem=back.storedIssues;
+    const labels={2:'Канал данных',3:'HTTP',4:'Ответ сервера',7:'Сертификат SSL',13:'Запрет или сбой услуги',14:'Шифрование',15:'Декодирование',16:'Передача IP'};
+    if(!mem.length)text(g,back.snapshotRead==='ok'?'Нет записей HTTP, SSL или передачи данных':'Нет данных об ошибках соединения',823,202,712,29,C.soft);
+    mem.slice(-3).forEach((x,i)=>{
+        const y=197+53*i;
+        text(g,labels[x.code]||'Другая ошибка',823,y,368,27,C.white);
+        text(g,x.ecuTime?x.ecuTime.replace('T',' '):'Нет даты',1541,y,318,27,C.warn,'right');
+    });
+    text(g,'Время блока. Записи могут быть старыми.',823,355,704,25,C.muted);
+    footer(g,m,'Отчёт от '+J.stamp(d.at)+'    ·    «Линия» вернёт показания MGU',
+        'Счётчики относятся ко всему каналу. Любой трафик BMW ещё не подтверждает доставку в My BMW.',C.cyan);
 }

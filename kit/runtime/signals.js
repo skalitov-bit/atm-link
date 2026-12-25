@@ -89,6 +89,12 @@ async function watch(iface, instance, handlers, log, opts) {
         const cfg = loadConfig(iface);
         const p = await nativeTick(() => someip.buildProxy(cfg, String(instance)).then((px) => px.init().then(() => px)));
         res.proxy = p;
+        if(iface==='de.bmw.infotainment.telematic.acm.ACM'&&String(instance)==='1'){
+            res.transferCounts=active=>nativeTick(()=>{
+                if(!active())throw Error('cancelled');
+                return p.callMethod('getTransferCount',{},1600);
+            });
+        }
         if(iface==='de.bmw.infotainment.telematic.provisioning.Provisioning'&&String(instance)==='1'){
             res.readProvisioningMeta=(key,active)=>nativeTick(()=>{
                 if(!active()||!['otaID','provisioningAttributes'].includes(key))throw Error('inactive');
@@ -144,6 +150,7 @@ function atmRead(key){
     switch(key){
     case 'd0d3':return [0x22,0xd0,0xd3];
     case 'd0ce':return [0x22,0xd0,0xce];
+    case 'e405':return [0x22,0xe4,0x05];
     case 'd25f':return [0x22,0xd2,0x5f];
     case 'd26e':return [0x22,0xd2,0x6e];
     case 'download':return [0x31,0x03,0xa0,0xef]; // requestRoutineResults only

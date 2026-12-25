@@ -18,7 +18,8 @@ module.exports = {
     "DataCommunication": {
       "iface": "de.bmw.infotainment.DataCommunication",
       "fields": [
-        "dataConnectionState"
+        "dataConnectionState",
+        "ipAddress"
       ],
       "instances": [
         "1"
@@ -72,6 +73,24 @@ module.exports = {
       ],
       "instances": [
         "EsimProxy_1"
+      ]
+    },
+    "ACM": {
+      "iface": "de.bmw.infotainment.telematic.acm.ACM",
+      "instances": [
+        "1"
+      ],
+      "fields": [
+        "dataConnectionStatus"
+      ]
+    },
+    "NecemaStatus": {
+      "iface": "de.bmw.infotainment.security.NecemaStatus",
+      "instances": [
+        "de.bmw.infotainment.security.NecemaStatus"
+      ],
+      "fields": [
+        "validBackendCertificatesPresent"
       ]
     }
   },
@@ -158,6 +177,29 @@ module.exports = {
     "CSimProfileStatus": {
       "DISABLED": 1,
       "ENABLED": 0
+    },
+    "ACMConnectionStatus": {
+      "CONNECTED": 3,
+      "DISCONNECTED": 2,
+      "ECALL": 4,
+      "NO_DEVICE": 1,
+      "UNKNOWN": 0
+    },
+    "ACMDeviceType": {
+      "BMW": 0,
+      "CUSTOMER": 1
+    },
+    "ACMAccessTechnology": {
+      "FIVE_G": 9,
+      "GSM": 1,
+      "GSM_COMPACT": 2,
+      "GSM_EDGE": 4,
+      "LTE": 8,
+      "UMTS": 3,
+      "UMTS_HSDPA": 5,
+      "UMTS_HSPA": 7,
+      "UMTS_HSUPA": 6,
+      "UNKNOWN": 0
     }
   },
   "types": {
@@ -184,6 +226,9 @@ module.exports = {
     "EsimProxy.dataEnabled": "Bool",
     "EsimProxy.roamingEnabled": "Bool",
     "EsimProxy.telephonyEnabled": "Bool",
-    "EsimProxy.signalStrength": "Int16"
+    "EsimProxy.signalStrength": "Int16",
+    "DataCommunication.ipAddress": "IPAddressUnion",
+    "ACM.dataConnectionStatus": "DataConnectionStatus",
+    "NecemaStatus.validBackendCertificatesPresent": "Bool"
   }
 };

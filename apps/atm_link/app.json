@@ -1,10 +1,10 @@
 {
   "id": "atm_link",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "title": "ATM Link",
   "loggingId": "ATML",
   "vendor": "custom",
-  "description": "Чтение ATM2 по D0CE, D0D3, D26E и D25F. Сверка сети 310/170 с NAD и активным профилем. Отдельный локальный QR для полных ответов.",
+  "description": "Диагностика связи My BMW после замены SIM. Публичный APN, канал BMW, маршруты MGU и статусы обновления в отчёте по QR.",
   "mguHmi": [
     "ID7"
   ],
@@ -23,7 +23,8 @@
     },
     "de.bmw.infotainment.DataCommunication": {
       "dataConnectionState": "rs",
-      "_optional": "DataCommunication readouts"
+      "_optional": "DataCommunication readouts",
+      "ipAddress": "rs"
     },
     "de.bmw.infotainment.remoteservices.RemoteServices": {
       "lscProvisioningState": "rs",
@@ -89,6 +90,19 @@
     "de.bmw.infotainment.telematic.ecall.ProvisioningTelematicECU": {
       "_instances": "1",
       "_optional": "ProvisioningTelematicECU availability"
+    },
+    "de.bmw.infotainment.telematic.acm.ACM": {
+      "_instances": "1",
+      "_optional": "ACM status",
+      "dataConnectionStatus": "rs",
+      "_methods": [
+        "getTransferCount"
+      ]
+    },
+    "de.bmw.infotainment.security.NecemaStatus": {
+      "_instances": "de.bmw.infotainment.security.NecemaStatus",
+      "_optional": "NecemaStatus status",
+      "validBackendCertificatesPresent": "rs"
     }
   },
   "screens": [

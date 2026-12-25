@@ -91,6 +91,7 @@ class Collector{
             s.state=s.received?(knownReceived===s.known&&usable===s.received&&!s.limited?'ok':'partial'):
                 reason==='complete'?'noData':reason;
             s.diagnostics=diagnose(s,values,availability);
+            s.routes=require('./connectivity').routes(values,s.sections);
             this.docs=documents(s,values);
             this.change();
         };

@@ -168,3 +168,13 @@ png('mgu-conflict',view);
 
 view.page=18;view.statusReads={state:'idle',rows:{}};png('status-lesen',view);
 view.statusReads={state:'reading',privateData:true,key:'d0ce',rows:{d0d3:'ok'}};png('status-progress',view);
+
+view.page=19;view.profilePage=0;view.v=new Model().view(now,0);view.atmProvisioning={};view.lastProvision=null;
+png('connectivity-empty',view);
+view.v={...full,code:'25002',home:'250002',update:1,acmDevice:0,acmStatus:3,backendCerts:true,ipSummary:{ipv4:1,ipv6:1,empty:2,invalid:0}};
+view.atmProvisioning={e405:{state:'ok',apn:'inactive',ip:'empty'}};
+view.lastProvision={routes:{net:14,net6:6}};
+png('connectivity',view);
+
+view.profilePage=1;view.lastConnectivity={at:now,traffic:{before:{at:now-12000},after:{at:now},bmw:{state:'difference',receivedBytes:4278,sentBytes:1682}},backend:{snapshotRead:'ok',storedIssues:[{code:7,ecuTime:'2026-12-17T14:30'}]}};
+png('traffic',view);

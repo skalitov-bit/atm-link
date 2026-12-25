@@ -8,11 +8,11 @@ function page(count,p,hasZip,statusOnly,privateData){
         (privateData?'<strong>Личный файл с полными ответами UDS. Может содержать VIN, IMEI, IMSI и номера SIM. Не публикуйте файл.</strong>':'Личные идентификаторы и полные положительные ответы скрыты.')+
         '</p><a download href="report.json">Скачать JSON</a><p>Запросы выполнены через MGU. Статусы и поля расшифрованы ATM Link. После загрузки закройте QR.</p></html>';
     const summary=p?'<p>Provisioning · '+p.knownReceived+' из '+p.known+' известных разделов. Разделов с открытыми значениями — '+p.usable+'. Скрыто полей — '+p.redacted+'.</p>'+
-        (hasZip?'<a download href="report.zip">Скачать отчёт ZIP</a><p>В mgu-provisioning.json находятся ответы по форматам, режим OTA и доступность сервиса. В atm-provisioning.json — данные ATM2. XML и JSON разделов получены через MGU. Исходных файлов OTA и DAS блока ATM2 в архиве нет.</p>':'<p>Ошибка создания ZIP. Диагностика доступна отдельно.</p>'):'';
+        (hasZip?'<a download href="report.zip">Скачать отчёт ZIP</a><p>В connectivity.json собрана диагностика связи BMW. В mgu-provisioning.json находятся ответы по форматам, режим OTA и доступность сервиса. В atm-provisioning.json — данные ATM2. XML и JSON разделов получены через MGU. Исходных файлов OTA и DAS блока ATM2 в архиве нет.</p>':'<p>Ошибка создания ZIP. Диагностика доступна отдельно.</p>'):'';
 
     return '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
       '<title>ATM Link · Диагностика</title><style>body{background:#071423;color:white;font:18px/1.5 system-ui;margin:10vh auto;max-width:28em;padding:24px}b{color:#52d9ff}a{display:block;color:#071423;background:#52d9ff;padding:16px;border-radius:12px;text-align:center;text-decoration:none;font-weight:bold}p{color:#bfd1e7}</style>'+
-      '<b>ATM LINK &nbsp; / &nbsp; 1.17.0</b><h1>Отчёт о связи</h1><p>Сверка SIM в разделе simEvidence, показания сети и eSIM на момент сбора, сохранённый снимок и журнал. Записей в журнале — '+count+'.</p>'+
+      '<b>ATM LINK &nbsp; / &nbsp; 1.18.0</b><h1>Отчёт о связи</h1><p>Сверка SIM в разделе simEvidence, показания сети и eSIM на момент сбора, сохранённый снимок и журнал. Записей в журнале — '+count+'.</p>'+
       summary+'<a download href="report.json">Скачать диагностику JSON</a><p>В отчёте есть время и коды сетей. Передавайте файл только тем, кому доверяете. Оставьте экран QR открытым до завершения загрузки.</p></html>';
 }
 class Share{
@@ -47,6 +47,7 @@ class Share{
                     const files={'diagnostics.json':this.body,
                         'provisioning.xml':docs.xml,'provisioning.json':docs.json,
                         'provisioning-status.json':JSON.stringify(this.summary,null,2)+'\n'};
+                    if(report.connectivity)files['connectivity.json']=JSON.stringify(report.connectivity,null,2)+'\n';
                     if(report.statusLesen)files['status-lesen.json']=JSON.stringify(report.statusLesen,null,2)+'\n';
                     if(docs.details)files['mgu-provisioning.json']=docs.details;
                     if(report.atmProvisioning)files['atm-provisioning.json']=JSON.stringify(report.atmProvisioning,null,2)+'\n';

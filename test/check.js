@@ -15,14 +15,14 @@ function eq(v,e){assert.deepStrictEqual(v,e);n++;}
 function check(t){assert(t);n++;}
 function unit() {
     const M=new m.Model(), s=M.list;
-    eq(s.length,7);
+    eq(s.length,9);
     for(const a of s){
         const p=manifest.proxies[a.iface];
         check(p);
         for(const f of a.fields)eq(p.attributes[f],'rs');
-        eq(p.methods||[],a.name==='Provisioning'?['getValueJSON','setFilterForProvisioningData','getValue']:[]);
+        eq(p.methods||[],a.name==='ACM'?['getTransferCount']:a.name==='Provisioning'?['getValueJSON','setFilterForProvisioningData','getValue']:[]);
     }
-    eq(Object.keys(spec.signals).length,9);
+    eq(Object.keys(spec.signals).length,11);
     eq(manifest.proxies['de.bmw.infotainment.systemfunctions.diagnostics.job.SysInfra.DiagSysInfraLogTrace'].methods,['StatusInternalTrace']);
     eq(m.parse('registerState',{registerStateStructure:{circuitSwitchedNetworkRegisterState:{value:0},packetSwitchedNetworkRegisterState:'REGISTRATION_DENIED'}}),{cs:0,ps:3});
     eq(m.parse('registerState',{value:[{packetSwitchedNetworkRegisterState:1}]}).ps,1);
@@ -80,6 +80,7 @@ async function live(){
     await click('SAVE');const first=ctrl.readSaved(savePath);
     eq(first.line,2);eq(first.data,0);eq(first.operator,'Demo');eq(first.send,1);eq(first.profile,3);
     await click('PAGE');await click('PAGE');await click('PAGE');await click('PAGE');
+    await click('PAGE');
     const history=path.join(area,'atm-link-history.json');
     await click('PAGE');await click('PAGE');
     const sel=m.services.SimProfileSelector.iface;
