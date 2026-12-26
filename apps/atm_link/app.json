@@ -1,10 +1,10 @@
 {
   "id": "atm_link",
-  "version": "1.20.1",
+  "version": "1.21.0",
   "title": "ATM Link",
   "loggingId": "ATML",
   "vendor": "custom",
-  "description": "Максимальный отчёт одной кнопкой. Проверки ATM2, MGU, IPv4, IPv6 и DNS. Передача по QR после подтверждения.",
+  "description": "Диагностика модема, настроек APN и IP. Сравнение маршрутов MGU и трафика BMW. Отчёт по QR с подтверждением.",
   "mguHmi": [
     "ID7"
   ],
@@ -94,6 +94,7 @@
     "de.bmw.infotainment.telematic.acm.ACM": {
       "_instances": "1",
       "_optional": "ACM status",
+      "phoneState": "rs",
       "dataConnectionStatus": "rs",
       "_methods": [
         "getTransferCount"

@@ -182,6 +182,12 @@ view.profilePage=3;png('routes-empty',view);
 view.profilePage=4;png('timeline-empty',view);
 view.profilePage=5;view.lastConnectivity={at:now,traffic:{before:{at:now-12000},after:{at:now},bmw:{state:'difference',receivedBytes:4278,sentBytes:1682}},backend:{snapshotRead:'ok',storedIssues:[{code:7,ecuTime:'2026-12-17T14:30'}]}};
 png('traffic',view);
+view.profilePage=6;png('modem-empty',view);
+view.lastConnectivity.backendDiagnostics={modem:{phoneState:2,events:[{},{}],
+    configuration:{sourcePolicy:{state:'missing'},ipPolicy:{state:'received',value:'ipv6preferred'},repeat:{net:14,net6:6}},
+    sincePrevious:{state:'compared',from:now-7200000,net:{delta:-56},net6:{delta:-5},directSwitches:1,
+        bmw:{state:'difference',receivedBytes:0,sentBytes:132}}}};
+view.lastConnectivity.routes={net:14,net6:6};png('modem',view);
 
 view.profilePage=1;
 view.lastConnectivity.backendDiagnostics={necema:{validBackendCertificatesPresent:false,validType1BindingsPresent:true},

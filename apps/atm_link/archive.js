@@ -1,5 +1,5 @@
 'use strict';
-// Four constant filenames. ZIP32, UTF-8, no temporary files or dependencies.
+// Fixed filenames. ZIP32, UTF-8, no temporary files or dependencies.
 const crcTable=Array.from({length:256},(_,i)=>{
     for(let b=0;b<8;b++)i=(i>>>1)^((i&1)?0xedb88320:0);
     return i>>>0;

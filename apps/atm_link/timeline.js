@@ -26,6 +26,14 @@ function snapshot(s){
     if(!s||!timestamp(s.at)||!valid(s.net,4096)||!valid(s.net6,4096))return null;
     const value=Object.assign({at:s.at,net:s.net,net6:s.net6},clean(s));
     for(const k of params)if(valid(s[k],999999))value[k]=s[k];
+    if([1,2].includes(s.line)&&/^\d{6}$/.test(s.home)&&/^\d{5,6}$/.test(s.plmn)){
+        value.line=s.line;value.home=String(s.home);value.plmn=String(s.plmn);
+        const b=s.bmw;
+        if(b&&timestamp(s.counterAt)&&s.counterAt<=s.at&&valid(b.records,100)&&b.records>0&&
+            [b.rx,b.tx].every(n=>valid(n,b.records*4294967295))){
+            value.counterAt=s.counterAt;value.bmw={rx:b.rx,tx:b.tx,records:b.records};
+        }
+    }
     return value;
 }
 function summarize(rows){
@@ -90,12 +98,14 @@ class Timeline{
         if(change.update===3&&old.update!==3)add('failure');
         if(change.startable!==undefined&&old.startable!==undefined&&change.startable!==old.startable)add('availability');
     }
-    compare(routes,v,now){
+    compare(routes,v,now,after){
         const a=routes.analysis||{},prev=this.baseline;
         const out={source:'MGU Provisioning',state:'incomplete',previous:snapshot(prev)};
         if(routes.disagreement||(a.conflicts||[]).length){out.state='conflict';return out;}
         if(!a.net||!a.net6||routes.state!=='received'||a.net.total!==routes.net||a.net6.total!==routes.net6)return out;
-        const next=snapshot(Object.assign({},routes.dumm,clean(v),{at:now,net:routes.net,net6:routes.net6}));
+        const next=snapshot(Object.assign({},routes.dumm,clean(v),{
+            at:now,net:routes.net,net6:routes.net6,line:v.line,home:v.home,plmn:v.code,
+            counterAt:after&&after.at,bmw:after&&after.bmw}));
         if(!next)return out;
         out.current=snapshot(next);
         out.state=prev&&prev.at<=now?'compared':'baseline';

@@ -61,6 +61,7 @@ function parse(field,raw) {
         return {rat:decode('AccessTechnologyEnum',get(v,'accessTechnology')),alpha:safe(get(get(v,'networkOperator'),'datatypeRef'))};
     case 'lockState':return {sim:decode('LockStateEnum',v)};
     case 'ipAddress':return {ipSummary:require('./connectivity').addresses(v)};
+    case 'phoneState':return {phoneState:decode('ACMPhoneDeviceState',v)};
     case 'dataConnectionStatus':return {acmStatus:decode('ACMConnectionStatus',get(v,'status')),
         acmDevice:decode('ACMDeviceType',get(v,'device')),acmTech:decode('ACMAccessTechnology',get(v,'technology'))};
     case 'validType1BindingsPresent':case 'validBackendCertificatesPresent':{

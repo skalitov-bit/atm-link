@@ -5,8 +5,8 @@
       "id": "atm_link",
       "kind": "app",
       "title": "ATM Link",
-      "version": "1.20.1",
-      "description": "Collect ATM2, MGU, IPv4, IPv6 and DNS diagnostics in one step. Confirm before sharing the report by QR.",
+      "version": "1.21.0",
+      "description": "Inspect MGU modem and APN settings, compare routes and BMW traffic. Confirm before sharing the report by QR.",
       "mguHmi": [
         "ID7"
       ],
@@ -14,17 +14,17 @@
       "icon": "atm_link.png",
       "iconSha256": "c35a3df0c62fa119dad0e0e3eb9a488e965f437854f905db001e5ddd00c4c5bd",
       "artifact": {
-        "name": "atm_link@1.20.1.tgz",
-        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.20.1/atm_link%401.20.1.tgz",
-        "size": 1106835,
-        "sha256": "5c10a9c114d9af540dac2e4358e8acc99da82e2b4c9668b29dd360ac19227ea7"
+        "name": "atm_link@1.21.0.tgz",
+        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.21.0/atm_link%401.21.0.tgz",
+        "size": 1111063,
+        "sha256": "ef43d20b5e191f4bb2b72fcd590985cdf6f7da67e029d8592de5989294e6f4c2"
       },
       "author": "skalitov-bit",
-      "highest": "1.20.1",
+      "highest": "1.21.0",
       "texts": {
         "ru": {
           "title": "ATM Link",
-          "description": "Максимальный отчёт одной кнопкой. Проверки ATM2, MGU, IPv4, IPv6 и DNS. Передача по QR после подтверждения."
+          "description": "Диагностика модема, настроек APN и IP. Сравнение маршрутов MGU и трафика BMW. Отчёт по QR с подтверждением."
         }
       },
       "requires": {
@@ -54,7 +54,7 @@
       },
       "artifact": {
         "name": "atm-link-report@1.0.1.tgz",
-        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.20.1/atm-link-report%401.0.1.tgz",
+        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.21.0/atm-link-report%401.0.1.tgz",
         "size": 3319,
         "sha256": "54cf62582685c29fd89ca5d3662b5f568e66d1110332d0a62e42fca300e91d50"
       }

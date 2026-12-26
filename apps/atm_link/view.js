@@ -828,6 +828,7 @@ function connectivityScreen(g,m){
     if(m.profilePage===2)return ipScreen(g,m);
     if(m.profilePage===3)return routeScreen(g,m);
     if(m.profilePage===4)return timelineScreen(g,m);
+    if(m.profilePage===6)return modemScreen(g,m);
     if(m.profilePage===5)return trafficScreen(g,m.lastConnectivity||{backend:{storedIssues:[]}},m);
     const link=require('./connectivity'),v=m.v,pair=m.atmProvisioning||{},prov=m.lastProvision||{};
     const info=link.analyze(v,pair,prov,m.localization||{},m.rows||[],m.now);
@@ -865,7 +866,7 @@ function connectivityScreen(g,m){
         updateSuccessReported:'MGU сообщает об успешном обновлении',dataOnly:'Канал подключён. Связь с My BMW пока не подтверждена.'};
     footer(g,m,title[info.check]||'Доступность My BMW пока неизвестна',
         a.state==='notRead'?'Нажмите «Отчёт» для чтения APN и маршрутов. «Линия» откроет NECEMA.':
-        '«Линия» откроет NECEMA, IP и DNS, маршруты, журнал DAS/OTA и трафик.',
+        '«Линия» откроет NECEMA, IP и DNS, маршруты, журнал DAS/OTA, трафик и модем.',
         ['registrationDenied','dataDisconnected','bmwChannelDisconnected','noValidCertificatesReported','updateFailed'].includes(info.check)?C.warn:C.cyan);
 }
 
@@ -896,7 +897,7 @@ function trafficScreen(g,d,m){
         text(g,x.ecuTime?x.ecuTime.replace('T',' '):'Нет даты',1541,y,318,27,C.warn,'right');
     });
     text(g,'Время блока. Записи могут быть старыми.',823,355,704,25,C.muted);
-    footer(g,m,(d.at?'Отчёт от '+J.stamp(d.at):'Сначала нажмите «Отчёт»')+'    ·    «Линия» вернёт показания MGU',
+    footer(g,m,(d.at?'Отчёт от '+J.stamp(d.at):'Сначала нажмите «Отчёт»')+'    ·    «Линия» откроет параметры модема',
         'Счётчики относятся ко всему каналу. Любой трафик BMW ещё не подтверждает доставку в My BMW.',C.cyan);
 }
 
@@ -908,6 +909,32 @@ function backendPanel(g,x,w,title,tag,items){
         text(g,value==null?'—':String(value),x+w-24,y,w-418,27,value==null?C.muted:color||C.white,'right');
     });
 }
+function modemScreen(g,m){
+    const d=m.lastConnectivity||{},r=(d.backendDiagnostics||{}).modem||{},config=r.configuration||{};
+    const prev=r.sincePrevious||{},p=config.sourcePolicy||{},ip=config.ipPolicy||{},a=prev.bmw||{};
+    const source={sim:'SIM',provisioning:'Provisioning',conflict:'Расхождение',unrecognized:'Не распознано',missing:'Нет данных'};
+    const policy={ipv4only:'Только IPv4',ipv6only:'Только IPv6',ipv6preferred:'Приоритет IPv6'};
+    const pair=(x,y)=>x!=null&&y!=null?x+' / '+y:null;
+    const counts=x=>pair(x.net,x.net6);
+    const repeat=config.repeat||{};
+    backendPanel(g,30,747,'Модем и настройки','MGU',[
+        ['Телефония ACM',['Неизвестно','Недоступна','Доступна','Занята','Вызов'][r.phoneState]],
+        ['Источник APN в GPRS',source[p.value||p.state]],
+        ['Режим IP модема',policy[ip.value]||source[ip.state]],
+        ['Служебный APN ATM2','Не проверен',C.muted],
+        ['Записи журнала связи',r.events&&r.events.length]]);
+    const diff=x=>x&&(x.delta>0?'+':'')+x.delta;
+    backendPanel(g,797,773,'Сравнение замеров','v4 / v6',[
+        ['Маршруты MGU',counts(d.routes||{})],
+        ['Повторное чтение',counts(repeat)],
+        ['Изменение числа строк',pair(diff(prev.net),diff(prev.net6))],
+        ['Смены DAS / OTA',prev.directSwitches],
+        ['BMW RX / TX, байт',a.state==='difference'?pair(a.receivedBytes,a.sentBytes):null]]);
+    footer(g,m,!d.at?'Нажмите «Отчёт» для сбора показаний':prev.state==='compared'?
+        'Сравнение с замером от '+J.stamp(prev.from):'Для сравнения нужны два замера с доступными маршрутами',
+        'Настройки MGU не подтверждают активный APN и маршруты ATM2. «Линия» вернёт сводку.',C.cyan);
+}
+
 function necemaScreen(g,m){
     const d=m.lastConnectivity||{},b=d.backendDiagnostics||{},cert=b.certificateCheck||{};
     const values=b.necema||m.v,h=(b.provisioning||{}).necema||{};

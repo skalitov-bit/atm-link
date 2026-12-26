@@ -1,4 +1,5 @@
 'use strict';
+const modem=require('./modem');
 const {diagnose,readMode}=require('./prov-diagnostics');
 const {sanitize,xml}=require('./prov-format');
 // ProvisioningAtm2 tag sets, DAS resources and ProvisioningJoynrHandler.
@@ -46,7 +47,8 @@ function documents(status,values){
     return {details,xml:lines.join('\n')+'\n',json:JSON.stringify({source:'MGU',filtered:true,sections:json})+'\n'};
 }
 class Collector{
-    constructor(signals,change,timing,routeKey){
+    constructor(signals,change,timing,routeKey,context){
+        this.context=context;
         this.routeKey=routeKey;
         this.signals=signals;this.change=change;this.last=null;
         this.timing=timing||{limit:24000,windows:[6500,4000]};
@@ -61,7 +63,7 @@ class Collector{
             enumeration:'knownSectionsOnly',known:sections.length,received:0,redacted:0,formats:{},metadata:{},
             groups:[],sections:Object.create(null)};
         for(const n of sections)s.sections[n]={state:'noResponse'};
-        const job=this.job={};
+        const job=this.job={},trace={observations:[]};
         const active=()=>this.job===job;
         let channel,used=0,events=0,availability='notChecked';
         const metrics=Object.create(null),hints=Object.create(null),values=Object.create(null),counts=Object.create(null);
@@ -96,9 +98,11 @@ class Collector{
             s.networkHints=require('./backend').merge(hints);
             s.routes=require('./connectivity').routes(values,s.sections);
             s.routes.analysis=require('./ip-tools').combine(metrics);
+            s.modem=modem.finish(trace,values,s.routes,s.networkHints);
             this.docs=documents(s,values);
             this.change();
         };
+        const context=this.context;
         const routeKey=this.routeKey&&this.routeKey();
         function receive(fmt,n,raw){
             if(!active()||!formats.includes(fmt)||typeof n!=='string')return;
@@ -122,6 +126,7 @@ class Collector{
                     if(!hints[n])hints[n]=Object.create(null);
                     hints[n][fmt]=obj.hints;
                     if(obj.metrics)metrics[fmt]=obj.metrics;
+                    modem.received(trace,n,fmt,obj,context&&context());
                     counts[n][fmt]={kept:obj.kept,hidden:obj.hidden};
                     entry.state='received';
                 }
@@ -186,6 +191,7 @@ class Collector{
             // An unsupported expression can invalidate an entire batch. Only retry
             // missing sections after both filters, within the same overall deadline.
             await readMode(channel,active,s,values);
+            if(active())await modem.probe(channel,active,values,trace,routeKey,context);
             for(const name of retry){
                 if(!active())return;
                 if(values[name])continue;

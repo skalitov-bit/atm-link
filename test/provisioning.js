@@ -47,9 +47,12 @@ async function main(){
     const a=adapter(),c=new Collector(a.signals,()=>{},timing);
     assert(c.start());assert(!c.start());await until(c);await wait(20);
     assert.deepStrictEqual(a.filters.flat(),Array.from(sections));assert.deepStrictEqual(a.filters.map(g=>g.length),[40,13]);
-    assert.deepStrictEqual(a.methods,['setFilterForProvisioningData','getValueJSON','setFilterForProvisioningData','getValueJSON',...Array(14).fill('getValueJSON')]);
+    assert.deepStrictEqual(a.methods,['setFilterForProvisioningData','getValueJSON','setFilterForProvisioningData','getValueJSON',...Array(17).fill('getValueJSON')]);
     assert.strictEqual(a.seen.shutdown,2);
     const r=c.result;
+    assert.deepStrictEqual(r.modem.attempts.map(x=>x.expression),['modem/ip_version','modem.ip_version']);
+    assert.strictEqual(r.modem.repeat.state,'invalidExpression');
+    assert.strictEqual(r.modem.sourcePolicy.value,'sim');
     assert.strictEqual(r.metadata.otaID,id);assert.strictEqual(r.metadata.smnc,'003');
     assert.strictEqual(r.knownReceived,7);assert.strictEqual(r.received,8);assert.strictEqual(r.state,'partial');
     assert.strictEqual(r.sections.firewall.jsonSource,'query');assert.strictEqual(r.sections.wifi.xml,'format');assert.strictEqual(r.sections.dns.json,'limit');

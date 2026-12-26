@@ -1,5 +1,6 @@
 'use strict';
 const B=require('./backend');
+const modem=require('./modem');
 const fs=require('fs');
 const path=require('path');
 const M=require('./model');
@@ -31,7 +32,7 @@ function start(ctx) {
     const reader=new (require('./d26e').Reader)(ctx.signals,()=>{dirty=true;});
     const batch=new (require('./localization').Batch)(ctx.signals,()=>{dirty=true;});
     const probe=new (require('./subscription').Probe)(()=>{dirty=true;});
-    const provision=new (require('./provisioning').Collector)(ctx.signals,()=>{dirty=true;},null,()=>timeline.key);
+    const provision=new (require('./provisioning').Collector)(ctx.signals,()=>{dirty=true;},null,()=>timeline.key,()=>model.view(Date.now(),1));
     const atmProv=new (require('./atm-provisioning').Pair)(ctx.signals,()=>{dirty=true;});
     let staged=null,asking=false;
     let lastConnectivity=null,lastProvision=null,frozenSim=null,report=null,qr=null,qrValue='',lastStatus='',lastCount=0;
@@ -60,7 +61,7 @@ function start(ctx) {
             return out;
         });
     }
-    function freeze(v,now,collection,traffic,observations){
+    function freeze(v,now,collection,traffic,observations,log){
         stopShare(!!collection);sample(now);journal.flush(now,true);
         report=J.report(v,saved,journal.rows,now,reader.result,batch.result,probe.result,inbox.summary(),catalog.summary(),atmProv.result);
         report.downloadReadings=batch.observations.slice();
@@ -70,9 +71,10 @@ function start(ctx) {
             report.connectivity.backendDiagnostics=B.summary(observations,v,provision.result,journal.rows,now,report.connectivity);
             const diag=report.connectivity.backendDiagnostics;
             diag.routes.analysis=report.connectivity.routes.analysis;
-            diag.routes.comparison=timeline.compare(report.connectivity.routes,v,now);
+            diag.routes.comparison=timeline.compare(report.connectivity.routes,v,now,traffic.after);
             timeline.flush(now,true);
             diag.timeline=timeline.summary();
+            diag.modem=modem.report(log,report.connectivity,provision.result,diag.routes.comparison,diag.timeline);
             lastConnectivity=report.connectivity;report.statusLesen=require('./status-lesen').safeReport(reader.result,atmProv.result,report.simEvidence);lastProvision=provision.result;report.collection=collection;report.provisioning=provision.result;}
         if(collection){
             report.radioLines=radioSnapshot(now);
@@ -96,7 +98,7 @@ function start(ctx) {
         const simEvidence=require('./sim-evidence').analyze(v,results.d26e,results,now);
         const statusLesen=statusApi.summary(results,simEvidence,raw);
         // Keep private frames only in the short-lived local download, never in the UI model.
-        report={app:'ATM Link',version:'1.20.1',utc:new Date(now).toISOString(),
+        report={app:'ATM Link',version:'1.21.0',utc:new Date(now).toISOString(),
             history:[],simEvidence,statusOnly:true,privateData:!!raw,
             matched:statusLesen.network310170.seenIn,
             successful:Object.keys(statusLesen.jobs).filter(k=>statusLesen.jobs[k].JOB_STATUS==='POSITIVE').length};
@@ -116,6 +118,7 @@ function start(ctx) {
             const ready=v.code&&v.home&&M.ok(v.ps)&&M.ok(v.cs);
             if(!ready&&now>=s.start&&now-s.start<8000)return;
             s.line=v.line;
+            s.log={events:[],omitted:0};modem.observe(s.log,v,now);
             s.observer=B.observe(ctx.signals,s.withDns);
             s.before=require('./connectivity').sample(subs.ACM1,()=>run===s);
             s.results.network=ready?'ok':'partial';
@@ -141,9 +144,10 @@ function start(ctx) {
             const v=model.view(now,s.line,health);
             if(!v.code||!v.home||!M.ok(v.ps)||!M.ok(v.cs))s.results.network='partial';
             const ok=keys.filter(k=>s.results[k]==='ok').length;
+            modem.observe(s.log,v,now);
             run=null;page=5;profilePage=0;dirty=true;
             freeze(v,now,{mode:'automatic',scope:s.withDns?'maximum':'standard',dnsRequested:s.withDns,startedAt:s.start,finishedAt:now,line:s.line,
-                state:ok===keys.length?'ok':'partial',ok,total:keys.length,steps:s.results},require('./connectivity').traffic(s.before,s.after),s.observer.close());
+                state:ok===keys.length?'ok':'partial',ok,total:keys.length,steps:s.results},require('./connectivity').traffic(s.before,s.after),s.observer.close(),s.log);
             return;
         }
         const c=checks[s.step-1];
@@ -236,7 +240,7 @@ function start(ctx) {
             frozenSim=report.simEvidence;
             stopShare();page=16;profilePage=0;render(true);return;
         }
-        if(page===19&&k==='LINE'){profilePage=(profilePage+1)%6;refresh();render(true);return;}
+        if(page===19&&k==='LINE'){profilePage=(profilePage+1)%7;refresh();render(true);return;}
         if(page===16)frozenSim=null;
         if(page===17&&k==='LINE'){show('Разделы MGU общие для обеих линий');render(true);return;}
         if(k==='REPORT'||((page===17||page===19)&&(k==='SAVE'||k==='QR'))){
@@ -392,6 +396,7 @@ function start(ctx) {
                 const now=Date.now();
                 delete health[s.key+'#'+f];
                 model.put(s,f,val,now);
+                if(run&&run.log)modem.observe(run.log,model.view(now,run.line),now);
                 if(s.name==='Provisioning')timeline.observe(now,M.parse(f,val));
                 sample(now);
                 health[s.key]='ok';dirty=true;
@@ -403,7 +408,7 @@ function start(ctx) {
                 }
             },availability:a=>{
                 health[s.key]=a?'ready':'offline';
-                if(!a){if(s.name==='Provisioning')timeline.reset();model.drop(s);s.fields.forEach(f=>delete health[s.key+'#'+f]);}
+                if(!a){if(s.name==='Provisioning')timeline.reset();model.drop(s);if(run&&run.log)modem.observe(run.log,model.view(Date.now(),run.line),Date.now());s.fields.forEach(f=>delete health[s.key+'#'+f]);}
                 dirty=true;
             }};
             Promise.resolve().then(()=>ctx.signals.watch(s.iface,s.instance,cb,ctx.log,opts)).then(h=>{

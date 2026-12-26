@@ -81,6 +81,7 @@ module.exports = {
         "1"
       ],
       "fields": [
+        "phoneState",
         "dataConnectionStatus"
       ]
     },
@@ -179,6 +180,7 @@ module.exports = {
       "DISABLED": 1,
       "ENABLED": 0
     },
+    "ACMPhoneDeviceState": {"UNKNOWN":0,"UNAVAILABLE":1,"AVAILABLE":2,"IN_USE_RESERVED":3,"IN_USE_CALL":4},
     "ACMConnectionStatus": {
       "CONNECTED": 3,
       "DISCONNECTED": 2,
@@ -229,6 +231,7 @@ module.exports = {
     "EsimProxy.telephonyEnabled": "Bool",
     "EsimProxy.signalStrength": "Int16",
     "DataCommunication.ipAddress": "IPAddressUnion",
+    "ACM.phoneState": "PhoneDeviceState",
     "ACM.dataConnectionStatus": "DataConnectionStatus",
     "NecemaStatus.validBackendCertificatesPresent": "Bool",
     "NecemaStatus.validType1BindingsPresent": "Bool"

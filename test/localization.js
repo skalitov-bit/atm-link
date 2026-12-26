@@ -241,6 +241,9 @@ async function controllerTest(auto,withDns){
                     assert(!JSON.stringify(exported).includes('2001:db8'));
                 }else assert.strictEqual(b.dns.state,'notRequested');
                 assert.strictEqual(b.timeline.switches,1);
+                assert.strictEqual(b.modem.activePdpRead,false);
+                assert(b.modem.events.length>0);
+                assert.strictEqual(b.modem.sincePrevious.state,'baseline');
                 assert.strictEqual(b.routes.comparison.state,'baseline');
                 assert.strictEqual(b.routes.analysis.net6.defaults,1);
                 assert.strictEqual(b.http.recent[0].http,403);
@@ -286,6 +289,7 @@ async function controllerTest(auto,withDns){
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,3);
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,4);
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,5);
+        buttons.LINE();assert.strictEqual(ctrl.state().profilePage,6);
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,0);
         for(let i=0;i<6;i++)buttons.PAGE();
         assert.strictEqual(ctrl.state().page,7);assert.strictEqual(t.sent.length,0);
