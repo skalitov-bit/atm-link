@@ -2,7 +2,13 @@
 // Compare only the public interface definitions. A catalog match is not a
 // runtime provider, a trace subscription or evidence of any rejection.
 const file='/etc/oap/someip/someip-interfaces.json';
-const size=4851830;
+const size=4851830,cap=5512511;
+// Three distinct reviewed ID7 definitions. Only exact catalog matches count.
+const reviewed={
+    '645b929b273197df927dd45d958e82c823a3f1f843f71587baaba03c205c74e4':689,
+    '25d91c40bfa6eae0f415caf5b4be2d3a8099db19f1ff927b2b0317dc1a166887':591,
+    'a892d3143d75477fe573718beec33e837f7ac6a64a900dbb122ce20660ab2f61':728
+};
 const digest='645b929b273197df927dd45d958e82c823a3f1f843f71587baaba03c205c74e4';
 function summary(state){
     const known=state==='matched';
@@ -15,6 +21,7 @@ class Catalog {
     }
     start(){
         if(this.job||this.state==='matched'||this.state==='different')return;
+        this.review=null;
         const job=this.job={};
         this.state='checking';
         const finish=state=>{
@@ -28,18 +35,20 @@ class Catalog {
         try{
             const fs=require('fs'),hash=require('crypto').createHash('sha256');
             let count=0;
-            // Keep only one chunk, and read at most one byte past the reference.
-            const stream=job.stream=fs.createReadStream(file,{highWaterMark:32768,end:size});
+            // Keep only one chunk, and read at most one byte past the largest reviewed catalog.
+            const stream=job.stream=fs.createReadStream(file,{highWaterMark:32768,end:cap});
             stream.on('error',()=>finish('unavailable'));
             stream.on('data',part=>{
                 if(this.job!==job)return;
                 count+=part.length;
-                if(count>size)return finish('different');
+                if(count>cap)return finish('different');
                 hash.update(part);
             });
             stream.on('end',()=>{
                 if(this.job!==job)return;
-                finish(!count?'unavailable':count===size&&hash.digest('hex')===digest?'matched':'different');
+                const actual=hash.digest('hex');
+                if(reviewed[actual])this.review={interfaces:reviewed[actual],at:Date.now()};
+                finish(!count?'unavailable':count===size&&actual===digest?'matched':'different');
             });
         }catch(e){finish('unavailable');}
     }

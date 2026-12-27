@@ -1,6 +1,6 @@
 'use strict';
-// Four fixed ReadDataByIdentifier requests. No EDIABAS runtime on ID7.
-const keys=['d0d3','d0ce','d26e','d25f'];
+// Five fixed ReadDataByIdentifier requests. No EDIABAS runtime on ID7.
+const keys=['d0d3','d0ce','d26e','d25f','d035'];
 const digests=new WeakMap();
 function euicc(b){
     const text=b.toString('latin1').replace(/[\x00\xff ]+$/g,'').trim();
@@ -32,6 +32,14 @@ function fields(key,b,r,full){
             }
             add('STAT_HMI_VERSION',b.length-1,b.length,b[b.length-1],true);
         }
+    }
+    if(key==='d035'&&r.state==='ok'){
+        const end=b.indexOf(0,1),n=b.length;
+        add('STAT_SIM_STATUS',0,1,r.status,true);
+        str('IP_ADRESSE',1,end);
+        str('AKTUELLES_NETZ',end+1,n-2,true);
+        str('SIGNAL_STAERKE',n-2,n-1,true);
+        add('STAT_NETZTECHNOLOGIE',n-1,n,r.technology,true);
     }
     if(key==='d25f'&&r.state!=='format')str('EUICC_ID',0,r.textLength);
     return {STAT:out,layout};
@@ -71,6 +79,7 @@ function record(key,r,reply,full){
                 }
             }
         }
+        if(key==='d035'&&r.state==='ok')row.decoded={registration:r.registration,ip:r.ip,radio:r.radio};
         if(key==='d25f')row.euicc={padded:r.padded,digits:r.digits,placeholder:r.placeholder,textLength:r.textLength};
     }
     if(r.tasu)row.transport=r.tasu;

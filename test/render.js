@@ -221,6 +221,16 @@ view.lastConnectivity.internet={control:{families:{ipv4:{lookup:'timeout',state:
     ipv6:{lookup:'timeout',state:'verified',tcp:true,tls:true,addressMatch:'same'}}},verdict:'tlsOnly'};
 bd.dns={families:{ipv4:{attempts:[{},{},{}],successes:0},ipv6:{attempts:[{},{},{}],successes:0}}};
 png('internet',view);delete view.timeline;
+view.profilePage=9;png('d035-empty',view);
+view.lastConnectivity.lastConnection={at:now,state:'ok',status:1,radio:'LTE',signal:5,network:'250002',
+    ip:'ipv6',publicMatch:'unknown',mguMatch:'same'};
+view.lastConnectivity.publicApn={state:'ok',apn:'inactive',ip:'empty'};
+png('d035',view);
+view.profilePage=10;png('pdp-empty',view);
+view.lastConnectivity.internet.resolverCounts={state:'read',ipv4:1,ipv6:0};
+view.lastConnectivity.at=now;
+view.lastConnectivity.pdp=require('../apps/atm_link/pdp').summarize(view.lastConnectivity,{}, {},{interfaces:689,at:now},{});
+png('pdp-apn',view);
 
 view.page=5;view.profilePage=0;view.note='';
 view.transfer={personal:true,confirmation:{bytes:28162,zip:true},report:{utc:new Date(now).toISOString(),

@@ -8,7 +8,8 @@ const payload={
     d0ce:buf(vin+id+'310170ATM02\0HW\0SW\0VER\0'+sim+'\0'+sim+'\0MODEM\0DEMO-SERIAL-98\0\xff'),
     d0d3:buf(vin+id+'\0'),
     d26e:buf('1\0\x04'+sim+'\0'+'310170123456789\0'),
-    d25f:buf(sim+'\0')
+    d25f:buf(sim+'\0'),
+    d035:buf('\x01192.0.2.98\x002500025\x06')
 };
 const uds=k=>Buffer.concat([Buffer.from('62'+k,'hex'),payload[k]]);
 function frame(b){
@@ -41,8 +42,10 @@ async function run(mode,full){
         else assert.strictEqual(result.jobs.D0CE._REQUEST,null);
         return;
     }
-    assert.deepStrictEqual(sent,['d0d3','d0ce','d26e','d25f']);
+    assert.deepStrictEqual(sent,['d0d3','d0ce','d26e','d25f','d035']);
     assert(!JSON.stringify(c.status).includes(sim));
+    assert.strictEqual(result.jobs.D035.STAT.STAT_IP_ADRESSE_TEXT,full?'192.0.2.98':'[redacted]');
+    assert.strictEqual(result.jobs.D035.decoded.radio,'LTE');
     assert.strictEqual(result.jobs.D0CE.layout.find(f=>f.name==='STAT_SMCC_TEXT').offset,49);
     assert.strictEqual(result.jobs.D0CE.layout.find(f=>f.name==='STAT_SMNC_TEXT').offset,52);
     assert.strictEqual(result.jobs.D0CE.STAT.STAT_SMNC_TEXT,'170');
@@ -65,5 +68,5 @@ async function run(mode,full){
     for(const mode of ['writing','cancel','occupied'])await run(mode,true);
     assert.strictEqual(API.euicc(buf('0000000000')).state,'empty');
     assert.strictEqual(API.euicc(buf('ABCD')).state,'format');
-    console.log('STATUS_LESEN: four UDS replies byte-for-byte, private fields, serial order, rejection and cancellation OK');
+    console.log('STATUS_LESEN: five UDS replies byte-for-byte, private fields, serial order, rejection and cancellation OK');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -98,6 +98,7 @@ class Pair{
             if(readIdentity){
                 data.d25f=pair.d25f||{state:'skipped'};
                 data.e405=pair.e405||{state:'skipped'};
+                data.d035=pair.d035||{state:'skipped',reason:pair.e405?pair.e405.state:data.d25f.state};
             }
             const ok=(!readIdentity||data.d25f.state==='ok')&&data.d0ce.state==='ok'&&data.d0d3.state==='ok'&&data.comparison.current!=='unavailable';
             this.result=Object.assign({at:now,finishedAt:Date.now(),state:ok?'ok':
@@ -128,7 +129,13 @@ class Pair{
                 if(reader.job){this.change();return;}
                 job.reader=null;
                 const r=pair[key]=reader.result;
-                if(key==='e405'){complete();return;}
+                if(key==='d035'){complete();return;}
+                if(key==='e405'){
+                    if(r.state==='ok'||r.state==='format'||(r.state==='rejected'&&[0x11,0x31].includes(r.nrc)))
+                        job.timer=setTimeout(()=>read('d035'),350);
+                    else complete();
+                    return;
+                }
                 if(key==='d25f'){
                     if(r.state==='ok'||r.state==='format'||r.state==='empty'||(r.state==='rejected'&&[17,49].includes(r.nrc)))
                         job.timer=setTimeout(()=>read('e405'),350);

@@ -47,7 +47,7 @@ function errorState(code){
 function receive(v,key){
     key=key||'d26e';
     const prov=key==='d0ce'||key==='d0d3';
-    const sid=key==='d26e'||key==='d25f'||key==='e405'||prov?0x22:(key==='download'||key==='switch')?0x31:0x19;
+    const sid=key==='d26e'||key==='d25f'||key==='e405'||key==='d035'||prov?0x22:(key==='download'||key==='switch')?0x31:0x19;
     if(!v)return null;
     const failure=errorState(v.errorCode);
     if(failure)return failure;
@@ -59,6 +59,10 @@ function receive(v,key){
     if(b[9]===0x7f&&b[10]===sid){
         if(b.length!==12)return {state:'format'};
         return b[11]===0x78?null:{state:'rejected',nrc:b[11]};
+    }
+    if(key==='d035'){
+        if(b[9]!==0x62||b[10]!==0xd0||b[11]!==0x35)return null;
+        return require('./last-connection').decode(b.slice(12));
     }
     if(key==='e405'){
         if(b[9]!==0x62||b[10]!==0xe4||b[11]!==0x05)return null;
@@ -115,7 +119,7 @@ class Reader{
         const send=()=>{
             if(this.job!==job||!job.channel||job.sent||!job.available)return;
             job.sent=true;
-            if(['d0ce','d0d3','d26e','d25f'].includes(this.key)){
+            if(['d0ce','d0d3','d26e','d25f','d035','e405'].includes(this.key)){
                 job.begin=Date.now();
                 job.tasu=transport.start();
             }

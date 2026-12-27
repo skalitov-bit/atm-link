@@ -2,6 +2,7 @@
 // Deliberately separate modem/ACM, MGU configuration and observations of BMW services.
 // No requests to network destinations and no use of supplied addresses as targets.
 const net=require('net');
+const ipReadings=new WeakMap();
 const names=new WeakMap(),localAddresses=new WeakMap();
 function sourceMatch(summary,s){
     const set=localAddresses.get(summary),f=typeof s==='string'?net.isIP(s):0;
@@ -20,6 +21,8 @@ function addresses(value){
     const out={ipv4:0,ipv6:0,empty:0,invalid:0};
     const set=new Set();
     localAddresses.set(out,set);
+    const list=[];
+    ipReadings.set(out,list);
     for(let row of value){
         for(let i=0;i<6&&row&&typeof row==='object'&&row.iPAddress===undefined;i++)
             row=row.iPAddressStructure||row.value||row.data;
@@ -38,6 +41,7 @@ function addresses(value){
         if(kind==='ipv4'||kind==='ipv6'){
             const tools=require('./ip-tools');
             tools.count(out,s.trim());
+            if(!s.includes('%'))list.push(s.trim());
             set.add(tools.bytes(s.trim(),net.isIP(s.trim())).join('.'));
         }
         else out[kind]++;
@@ -115,7 +119,7 @@ function analyze(v,pair,prov,batch,rows,now){
         publicApn:{source:'ATM2 E405',state:a.state,at:a.at,nrc:a.nrc,apn:a.apn,ip:a.ip},
         serviceApn:'unverified',routes:prov.routes||{state:'notRead',runtimeRoutesRead:false},backend};
 }
-module.exports={sourceMatch,decodeAPN,displayName,addresses,routes,analyze};
+module.exports={ipReadings:summary=>(ipReadings.get(summary)||[]).slice(),sourceMatch,decodeAPN,displayName,addresses,routes,analyze};
 
 function counters(reply){
     const rows=Array.isArray(reply)?reply:reply&&reply.transferCounts;

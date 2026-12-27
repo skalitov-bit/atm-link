@@ -55,7 +55,11 @@ class Personal{
         const docs=documents(provisioning,this.formats,this);
         const statusLesen=status.summary(Object.assign({d26e:report.d26e},report.atmProvisioning),report.simEvidence,this.jobs);
         const connectivity=Object.assign({},report.connectivity);
+        if(connectivity.pdp)connectivity.pdp=require('./pdp').personal(connectivity.pdp,this);
         if(this.configuredValues)connectivity.internet=Object.assign({},connectivity.internet,{configuredValues:this.configuredValues});
+        const last=this.jobs.d035;
+        if(last&&last.state==='ok'&&connectivity.lastConnection)
+            connectivity.lastConnection=Object.assign({},connectivity.lastConnection,{address:last.STAT.STAT_IP_ADRESSE_TEXT});
         if(this.publicApn)connectivity.publicApn=Object.assign({},connectivity.publicApn,this.publicApn);
         return prepare(Object.assign({},report,{privateData:true,provisioning,statusLesen,connectivity,
             mguProvisioning:JSON.parse(docs.details)}),docs);

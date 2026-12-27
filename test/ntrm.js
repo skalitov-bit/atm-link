@@ -5,12 +5,12 @@ const src=fs.readFileSync(path.resolve('dist/atm_link/source/javascript/ntrm.js'
 let input,timer;
 const env={module:{},require:k=>k==='crypto'?require(k):{createReadStream(file,options){
     assert.strictEqual(file,'/etc/oap/someip/someip-interfaces.json');
-    assert.strictEqual(options.end,4851830);
+    assert.strictEqual(options.end,5512511);
     return input;
 }},setTimeout:cb=>(timer=cb),clearTimeout:()=>{timer=null;}};
 vm.runInNewContext(src,env);
 const {Catalog}=env.module.exports;
-async function check(bytes,state){
+async function check(bytes,state,reviewed){
     input=new PassThrough();
     let done;
     const finish=new Promise(resolve=>{done=resolve;});
@@ -24,6 +24,7 @@ async function check(bytes,state){
     await finish;clearTimeout(watchdog);
     const result=c.summary();
     assert.strictEqual(result.catalog.state,state);
+    assert.strictEqual(c.review&&c.review.interfaces||undefined,reviewed);
     assert.strictEqual(result.direct,state==='matched'?'noKnownReader':'unverified');
     assert.strictEqual(result.cause,'unknown');
     assert.strictEqual(result.subscribed,false);
@@ -35,7 +36,7 @@ async function check(bytes,state){
     await check(null,'unavailable');
     await check(Buffer.alloc(0),'unavailable');
     await check(Buffer.from('PRIVATE NTRM REG PS 7'),'different');
-    await check(Buffer.alloc(4851831),'different');
+    await check(Buffer.alloc(5512512),'different');
     await check(Buffer.alloc(4851830),'different');
     await check(null,'idle');await check(null,'timeout');
     const J=require('../apps/atm_link/journal');
@@ -57,6 +58,10 @@ async function check(bytes,state){
         assert.deepStrictEqual(members.map(m=>m.name),['circuitSwitchedNetworkRegisterState','packetSwitchedNetworkRegisterState']);
         assert.strictEqual(types[service('ConnTeleSync').fields.registerState.dataRef].type,'enum');
         for(const name of ['LogFileUploadControl','LogAndTraceControl','DiagSysInfraLogTrace']){
+            if(services.length===591&&name!=='DiagSysInfraLogTrace'){
+                assert(!services.some(([key])=>key.endsWith('.'+name)));
+                continue;
+            }
             assert.deepStrictEqual(Object.keys(service(name).events),[]);
         }
         const candidates=[];
@@ -71,8 +76,8 @@ async function check(bytes,state){
         console.log('ID7 interface review:',services.length,Object.keys(types).length,'types. Candidates:',candidates);
         if(services.length===689&&Object.keys(types).length===7411&&src.includes(require('crypto').createHash('sha256').update(raw).digest('hex'))){
             assert.deepStrictEqual(candidates,[]);
-            await check(raw,'matched');
-        }else await check(raw,'different');
+            await check(raw,'matched',689);
+        }else await check(raw,'different',src.includes(require('crypto').createHash('sha256').update(raw).digest('hex'))?services.length:undefined);
     }
     console.log('NTRM: catalog identity, limits, cancellation and trace/cause separation OK');
 })().catch(e=>{console.error(e);process.exitCode=1;});

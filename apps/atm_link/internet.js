@@ -7,10 +7,11 @@ const errors={ENETUNREACH:'noRoute',EHOSTUNREACH:'hostUnreachable',EADDRNOTAVAIL
     ECONNRESET:'reset',ETIMEDOUT:'timeout',CERT_HAS_EXPIRED:'date',CERT_NOT_YET_VALID:'date',
     ERR_TLS_CERT_ALTNAME_INVALID:'identity',UNABLE_TO_VERIFY_LEAF_SIGNATURE:'trust',
     UNABLE_TO_GET_ISSUER_CERT_LOCALLY:'trust',SELF_SIGNED_CERT_IN_CHAIN:'trust'};
-function resolvers(){
+function resolvers(personal){
     try{
         const list=require('dns').getServers();
-        const out={state:'read',ipv4:0,ipv6:0,other:0,source:'MGU dns.getServers'};
+        const out={state:'read',at:Date.now(),ipv4:0,ipv6:0,other:0,source:'MGU dns.getServers'};
+        if(personal)personal.resolvers=list.filter(x=>typeof x==='string'&&x.length<=45&&!x.includes('%')&&require('net').isIP(x)).slice(0,16);
         for(const addr of list){
             const f=require('net').isIP(addr);
             out[f?'ipv'+f:'other']++;
@@ -76,11 +77,12 @@ async function settings(channel,active,personal,status){
     for(const [section,key] of [['gprs','apn'],['dns','nameserver']]){
         for(const sep of ['.','/']){
             if(!active())return;
-            const expression=section+sep+key,attempt={expression,state:'pending'};
+            const expression=section+sep+key,attempt={expression,state:'pending',startedAt:Date.now()};
             summary.attempts.push(attempt);
             try{
                 const r=await channel.networkSetting(expression);
                 if(!active())return;
+                attempt.at=Date.now();
                 if(!r||![0,'NO_ERROR'].includes(r.errorInfo)){
                     attempt.state=r&&[1,'INVALID_EXPRESSION'].includes(r.errorInfo)?'invalidExpression':
                         r&&[2,'NOT_YET_AVAILABLE'].includes(r.errorInfo)?'notReady':'unavailable';
@@ -94,11 +96,13 @@ async function settings(channel,active,personal,status){
                         items.length<=8&&items.every(x=>require('net').isIP(x)&&!x.includes('%'));
                     attempt.state=!s?'empty':valid?'received':'format';
                     if(valid){
+                        if(!personal.settingReplies)personal.settingReplies=[];
+                        personal.settingReplies.push({expression,at:attempt.at,errorInfo:r.errorInfo,value:r.value});
                         if(!personal.configuredValues)personal.configuredValues={};
                         personal.configuredValues[key]=key==='apn'?s:items;
                     }
                 }
-            }catch(e){if(!active())return;attempt.state='unavailable';}
+            }catch(e){if(!active())return;attempt.at=Date.now();attempt.state='unavailable';}
             summary[key]=attempt.state;
             if(!['empty','invalidExpression','format'].includes(attempt.state))break;
         }
@@ -112,12 +116,12 @@ function identity(jobs){
     return {d25f:kind(a),d0ce:kind(b),comparison:kind(a)==='present'&&kind(b)==='present'?
         a===b?'same':'different':'unavailable',origin:'unverified'};
 }
-function summarize(test,link,provision,jobs){
+function summarize(test,link,provision,jobs,personal){
     const d=link.backendDiagnostics;
     const result={requested:!!test,atmInternet:'unverified',serviceApn:'unverified',
         packetRegistration:link.packetRegistration,data:link.data,acm:link.acm,
         observedAt:link.at,controlUtc:test&&test.startedAt?new Date(test.startedAt).toISOString():undefined,
-        dns:d.dns.state,bmwLookup:d.dns,resolverCounts:resolvers(),publicApn:link.publicApn.apn,
+        dns:d.dns.state,bmwLookup:d.dns,resolverCounts:resolvers(personal),publicApn:link.publicApn.apn,
         bmwTraffic:link.traffic&&link.traffic.bmw,simId:identity(jobs),
         certificateDates:d.certificateDates,backendCertificates:d.necema.validBackendCertificatesPresent,
         mguSettings:provision.networkSettings,mguSections:{},control:test||null,verdict:'notRequested'};

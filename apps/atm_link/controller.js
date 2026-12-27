@@ -82,7 +82,9 @@ function start(ctx) {
             timeline.flush(now,true);
             diag.timeline=timeline.summary();
             diag.modem=modem.report(log,report.connectivity,provision.result,diag.routes.comparison,diag.timeline);
-            report.connectivity.internet=require('./internet').summarize(diag.internetControl,report.connectivity,provision.result,personal.jobs);
+            report.connectivity.lastConnection=require('./last-connection').summarize(atmProv.result,v,personal);
+            report.connectivity.internet=require('./internet').summarize(diag.internetControl,report.connectivity,provision.result,personal.jobs,personal);
+            report.connectivity.pdp=require('./pdp').summarize(report.connectivity,v,personal,catalog.review,report.ntrm.catalog);
             delete diag.internetControl;
             lastConnectivity=report.connectivity;report.statusLesen=require('./status-lesen').safeReport(reader.result,atmProv.result,report.simEvidence);lastProvision=provision.result;report.collection=collection;report.provisioning=provision.result;}
         if(collection){
@@ -109,7 +111,7 @@ function start(ctx) {
         const simEvidence=require('./sim-evidence').analyze(v,results.d26e,results,now);
         const statusLesen=statusApi.summary(results,simEvidence,raw);
         // Keep private frames only in the short-lived local download, never in the UI model.
-        report={app:'ATM Link',version:'1.24.0',utc:new Date(now).toISOString(),
+        report={app:'ATM Link',version:'1.26.0',utc:new Date(now).toISOString(),
             history:[],simEvidence,statusOnly:true,privateData:!!raw,
             matched:statusLesen.network310170.seenIn,
             successful:Object.keys(statusLesen.jobs).filter(k=>statusLesen.jobs[k].JOB_STATUS==='POSITIVE').length};
@@ -248,7 +250,7 @@ function start(ctx) {
                 if(busy()){show('Дождитесь текущей проверки');render(true);return;}
                 if(k==='LINE'&&!confirm){
                     pending=k;deadline=now+5500;
-                    show('Ещё раз «Линия» для выдачи VIN, IMEI и номеров SIM по QR');
+                    show('Ещё раз «Линия» для выдачи IP, VIN, IMEI и номеров SIM по QR');
                 }else{
                     stopShare();refresh();
                     if(!statusReads.start(k==='LINE'))show('Между проверками должно пройти 10 секунд');
@@ -264,7 +266,12 @@ function start(ctx) {
             frozenSim=report.simEvidence;
             stopShare();page=16;profilePage=0;render(true);return;
         }
-        if(page===19&&k==='LINE'){profilePage=(profilePage+1)%9;refresh();render(true);return;}
+        if(page===19&&k==='LINE'){
+            // Keep stable subpage IDs. D035 follows the BMW connection summary.
+            const order=[0,9,10,1,2,3,4,5,6,7,8];
+            profilePage=order[(order.indexOf(profilePage)+1)%order.length];
+            refresh();render(true);return;
+        }
         if(page===16)frozenSim=null;
         if(page===17&&k==='LINE'){show('Разделы MGU общие для обеих линий');render(true);return;}
         if(k==='REPORT'||((page===17||page===19)&&(k==='SAVE'||k==='QR'))){

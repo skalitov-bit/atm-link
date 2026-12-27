@@ -4,16 +4,16 @@ const hotspot=require('./share-network');
 function page(count,p,hasZip,statusOnly,privateData){
     if(statusOnly)return '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
         '<title>ATM Link · STATUS_LESEN</title><style>body{background:#071423;color:white;font:18px/1.5 system-ui;margin:9vh auto;max-width:31em;padding:22px}a{display:block;color:#071423;background:#52d9ff;padding:14px;text-decoration:none;border-radius:12px;text-align:center}strong{color:#ffbe68}</style>'+
-        '<h1>ATM2 · STATUS_LESEN</h1><p>D0D3 · D0CE · D26E · D25F</p><p>'+
-        (privateData?'<strong>Личный файл с полными ответами UDS. Может содержать VIN, IMEI, IMSI и номера SIM. Не публикуйте файл.</strong>':'Личные идентификаторы и полные положительные ответы скрыты.')+
+        '<h1>ATM2 · STATUS_LESEN</h1><p>D0D3 · D0CE · D26E · D25F · D035</p><p>'+
+        (privateData?'<strong>Личный файл с полными ответами UDS. Может содержать IP, VIN, IMEI, IMSI и номера SIM. Не публикуйте файл.</strong>':'Личные идентификаторы и полные положительные ответы скрыты.')+
         '</p><a download href="report.json">Скачать JSON</a><p>Запросы выполнены через MGU. Статусы и поля расшифрованы ATM Link. После загрузки закройте QR.</p></html>';
     const warning=privateData?'<p><strong>Личный отчёт без маскировки. В файле могут быть VIN, данные SIM и служебные адреса. Не публикуйте файл или QR.</strong></p>':'';
     const summary=p?'<p>Provisioning · '+p.knownReceived+' из '+p.known+' известных разделов. Разделов с открытыми значениями — '+p.usable+'. Скрыто полей — '+p.redacted+'.</p>'+
-        (hasZip?'<a download href="report.zip">Скачать отчёт ZIP</a><p>В internet.json собраны проверки связи MGU. В route-captures.json находятся автоматические замеры при смене DAS/OTA. В modem.json доступны параметры подключения, повторное чтение маршрутов и сравнение замеров. В connectivity.json собрана диагностика связи BMW. В backend-diagnostics.json доступны статусы NECEMA и HTTP, проверки IPv4 и IPv6, сравнение маршрутов и журнал DAS/OTA. В mgu-provisioning.json находятся ответы по форматам, режим OTA и доступность сервиса. В atm-provisioning.json — данные ATM2. XML и JSON разделов получены через MGU. Исходных файлов OTA и DAS блока ATM2 в архиве нет.</p>':'<p>Ошибка создания ZIP. Диагностика доступна отдельно.</p>'):'';
+        (hasZip?'<a download href="report.zip">Скачать отчёт ZIP</a><p>В pdp-apn.json собраны данные D035, E405 и MGU с указанием источников. В last-connection.json находятся показания ATM2 D035. В internet.json собраны проверки связи MGU. В route-captures.json находятся автоматические замеры при смене DAS/OTA. В modem.json доступны параметры подключения, повторное чтение маршрутов и сравнение замеров. В connectivity.json собрана диагностика связи BMW. В backend-diagnostics.json доступны статусы NECEMA и HTTP, проверки IPv4 и IPv6, сравнение маршрутов и журнал DAS/OTA. В mgu-provisioning.json находятся ответы по форматам, режим OTA и доступность сервиса. В atm-provisioning.json — данные ATM2. XML и JSON разделов получены через MGU. Исходных файлов OTA и DAS блока ATM2 в архиве нет.</p>':'<p>Ошибка создания ZIP. Диагностика доступна отдельно.</p>'):'';
 
     return '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
       '<title>ATM Link · Диагностика</title><style>body{background:#071423;color:white;font:18px/1.5 system-ui;margin:10vh auto;max-width:28em;padding:24px}b{color:#52d9ff}a{display:block;color:#071423;background:#52d9ff;padding:16px;border-radius:12px;text-align:center;text-decoration:none;font-weight:bold}p{color:#bfd1e7}</style>'+
-      '<b>ATM LINK &nbsp; / &nbsp; 1.24.0</b><h1>Отчёт о связи</h1><p>Сверка SIM в разделе simEvidence, показания сети и eSIM на момент сбора, сохранённый снимок и журнал. Записей в журнале — '+count+'.</p>'+
+      '<b>ATM LINK &nbsp; / &nbsp; 1.26.0</b><h1>Отчёт о связи</h1><p>Сверка SIM в разделе simEvidence, показания сети и eSIM на момент сбора, сохранённый снимок и журнал. Записей в журнале — '+count+'.</p>'+
       warning+summary+'<a download href="report.json">Скачать диагностику JSON</a><p>В отчёте есть время и коды сетей. Передавайте файл только тем, кому доверяете. Оставьте экран QR открытым до завершения загрузки.</p></html>';
 }
 // Build the files locally. No hotspot, server, lease or URL exists at this stage.
@@ -37,6 +37,8 @@ function prepare(report,docs){
                 files['modem.json']=JSON.stringify(report.connectivity.backendDiagnostics.modem,null,2)+'\n';
             const history=report.connectivity&&report.connectivity.backendDiagnostics&&report.connectivity.backendDiagnostics.timeline;
             if(history&&history.routeCaptures)files['route-captures.json']=JSON.stringify(history.routeCaptures,null,2)+'\n';
+            if(report.connectivity&&report.connectivity.pdp)files['pdp-apn.json']=JSON.stringify(report.connectivity.pdp,null,2)+'\n';
+            if(report.connectivity&&report.connectivity.lastConnection)files['last-connection.json']=JSON.stringify(report.connectivity.lastConnection,null,2)+'\n';
             if(report.connectivity&&report.connectivity.internet)files['internet.json']=JSON.stringify(report.connectivity.internet,null,2)+'\n';
             if(report.connectivity)files['connectivity.json']=JSON.stringify(report.connectivity,null,2)+'\n';
             if(report.statusLesen)files['status-lesen.json']=JSON.stringify(report.statusLesen,null,2)+'\n';

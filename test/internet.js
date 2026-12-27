@@ -35,6 +35,12 @@ async function run(){
     await I.settings({networkSetting:async key=>{attempted.push(key);return {errorInfo:0,value:'bad value/secret'};}},()=>true,stash,status);
     assert.deepStrictEqual(attempted,['gprs.apn','gprs/apn','dns.nameserver','dns/nameserver']);
     assert(!stash.configuredValues&&!JSON.stringify(status).includes('secret'));
+    const stored={},audit={};
+    await I.settings({networkSetting:async key=>({errorInfo:0,value:key==='gprs.apn'?'private.test':'192.0.2.2'})},()=>true,stored,audit);
+    assert.deepStrictEqual(stored.configuredValues,{apn:'private.test',nameserver:['192.0.2.2']});
+    assert.strictEqual(stored.settingReplies[0].value,'private.test');
+    assert.strictEqual(stored.settingReplies[0].at,audit.networkSettings.attempts[0].at);
+    assert(!/private.test|192\.0/.test(JSON.stringify(audit)));
     let {job,sockets}=fixture();
     assert(job.pending());
     sockets[0].emit('error',{code:'ENETUNREACH'});

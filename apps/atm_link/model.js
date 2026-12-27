@@ -119,6 +119,7 @@ class Model {
                 const r=this.bins[s.key][f];
                 if(!r||now<r.t||now-r.t>ttl)return;
                 Object.assign(data,r.v);
+                if(f==='ipAddress'&&r.v.ipSummary)data.ipObservedAt=r.t;
                 if(Object.keys(r.v).some(k=>ok(r.v[k])&&r.v[k]!=='')){
                     counts[s.key]++;
                     times[s.key]=Math.max(times[s.key],r.t);

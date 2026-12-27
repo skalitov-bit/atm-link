@@ -68,7 +68,7 @@ function transport(handler){
                 assert.strictEqual(args.sourceAddress,242);assert.strictEqual(args.targetAddress,97);
                 assert.strictEqual(args.subroutineID,0);assert.strictEqual(args.udsDataLength,args.udsData.length);
                 const q=args.serviceID.toString(16)+args.udsData.toString('hex');
-                sent.push(q);assert(responses[q]||['22d26e','22d0d3','22d0ce','22d25f','22e405'].includes(q));
+                sent.push(q);assert(responses[q]||['22d26e','22d0d3','22d0ce','22d25f','22e405','22d035'].includes(q));
                 return handler(q,rx);
             }};
     }}};
@@ -104,6 +104,7 @@ async function controllerTest(auto,withDns){
     const t=transport((q,rx)=>{
         if(auto==='occupied')return {TasuErrorEnum:'EXCLUSIVE_MODE_ACTIVE'};
         if(q==='22d26e')rx(frame(Buffer.concat([b('62d26e310004'),Buffer.from(privateId+'\x00310170987654321\x00')])));
+        else if(q==='22d035')rx(frame(Buffer.concat([b('62d03501'),Buffer.from('192.0.2.98\x002500025\x06')])));
         else if(q==='22e405')rx(frame(Buffer.concat([b('62e405'),Buffer.from('test.apn\x00192.0.2.1\x00')])));
         else if(q==='22d25f')rx(frame(Buffer.concat([b('62d25f'),Buffer.from(privateId)])));
         else if(q==='22d0d3')rx(frame(Buffer.concat([b('62d0d3'),prefix,b('02')])));
@@ -126,6 +127,7 @@ async function controllerTest(auto,withDns){
             cb.registerState({circuitSwitchedNetworkRegisterState:10,packetSwitchedNetworkRegisterState:3});
             cb.signalQuality({netCode:'25002',receivedSignalStrength:17});
         }
+        if(auto==='ok'&&iface.endsWith('.DataCommunication'))cb.ipAddress([{iPAddressStructure:{iPAddress:'192.0.2.76',iPProtocolVersion:0}}]);
         if(auto==='ok'&&iface.endsWith('.ACM')){
             let received=0;
             return {transferCounts:async()=>({transferCounts:[{deviceType:'BMW',appName:privateId,downloadedBytes:++received,uploadedBytes:8}]})};
@@ -151,7 +153,7 @@ async function controllerTest(auto,withDns){
             }else buttons.SAVE();
             for(let i=0;!exported&&i<120;i++)await sleep(25);
             assert.strictEqual(opens,1);assert.strictEqual(ctrl.state().page,5);
-            assert.deepStrictEqual(t.sent,['22d0d3','22d0ce','22d26e','22d25f']);
+            assert.deepStrictEqual(t.sent,['22d0d3','22d0ce','22d26e','22d25f','22d035']);
             const full=auto==='statusPrivate',data=exported.statusLesen;
             assert.strictEqual(data.privateData,full);
             assert.strictEqual(data.jobs.D0CE.STAT.STAT_VIN_TEXT,full?'TESTCAR1234567890':'[redacted]');
@@ -178,7 +180,8 @@ async function controllerTest(auto,withDns){
                 buttons.REPORT();assert(!ctrl.state().collection&&!requests.length&&!targets.length);
                 buttons.REPORT();assert(ctrl.state().collection.withInternet);
             }else if(withDns){
-                buttons.PAGE();buttons.PAGE();buttons.LINE();buttons.LINE();
+                buttons.PAGE();buttons.PAGE();buttons.LINE();buttons.LINE();buttons.LINE();buttons.LINE();
+                assert.strictEqual(ctrl.state().profilePage,2);
                 buttons.SAVE();assert(!ctrl.state().collection);assert.strictEqual(requests.length,0);
                 buttons.SAVE();assert(ctrl.state().collection.withDns);
             }else if(auto==='occupied'){
@@ -230,6 +233,16 @@ async function controllerTest(auto,withDns){
             assert.strictEqual(download.statusLesen.privateData,true);
             assert.strictEqual(download.provisioning.redacted,0);
             if(auto==='ok'){
+                const pdp=download.connectivity.pdp;
+                assert(pdp.privateData&&pdp.reads.E405.responseHex.startsWith('62 E4 05 '));
+                assert(pdp.reads.D035.responseHex.startsWith('62 D0 35 '));
+                assert(pdp.reads.D035.receivedAt>=pdp.reads.E405.receivedAt);
+                assert.deepStrictEqual(pdp.mgu.dataCommunication.values,['192.0.2.76']);
+                assert(pdp.mgu.dataCommunication.at);
+                assert.strictEqual(pdp.atm2.publicApn.name,'test.apn');
+                assert.strictEqual(pdp.atm2.lastIp.address,'192.0.2.98');
+                assert.strictEqual(download.connectivity.lastConnection.address,'192.0.2.98');
+                assert.strictEqual(download.connectivity.lastConnection.publicMatch,'different');
                 assert.strictEqual(download.connectivity.publicApn.name,'test.apn');
                 assert.strictEqual(download.statusLesen.jobs.D25F.STAT.STAT_EUICC_ID_TEXT,privateId);
                 assert.strictEqual(download.statusLesen.jobs.D0CE.STAT.STAT_VIN_TEXT,'TESTCAR1234567890');
@@ -262,8 +275,14 @@ async function controllerTest(auto,withDns){
                 assert.strictEqual(exported.registration.bmw.records[0].reason17F0,'0x08');
                 assert.strictEqual(exported.inbox.mguTrace.code,4);
                 assert.strictEqual(exported.subscription.context.download,3);
-                assert.deepStrictEqual(t.sent,['22d26e',...Object.keys(responses),'22d0d3','22d0ce','22d25f','22e405']);
+                assert.deepStrictEqual(t.sent,['22d26e',...Object.keys(responses),'22d0d3','22d0ce','22d25f','22e405','22d035']);
                 assert.strictEqual(exported.connectivity.traffic.bmw.receivedBytes,1);
+                assert(!exported.connectivity.pdp.privateData);
+                assert(!/192\.0\.2\.76|responseHex/.test(JSON.stringify(exported)));
+                assert.strictEqual(exported.connectivity.pdp.reads.E405.request,'22 E4 05');
+                assert.strictEqual(exported.connectivity.lastConnection.ip,'ipv4');
+                assert.strictEqual(exported.statusLesen.jobs.D035._RESPONSE,null);
+                assert(!JSON.stringify(exported).includes('192.0.2.98'));
                 assert.strictEqual(exported.connectivity.publicApn.ip,'ipv4');
                 const b=exported.connectivity.backendDiagnostics;
                 if(auto==='ok'){
@@ -322,6 +341,8 @@ async function controllerTest(auto,withDns){
             return;
         }
         buttons.PAGE();buttons.PAGE();assert.strictEqual(ctrl.state().page,19);
+        buttons.LINE();assert.strictEqual(ctrl.state().profilePage,9);
+        buttons.LINE();assert.strictEqual(ctrl.state().profilePage,10);
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,1);
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,2);
         buttons.SAVE();assert(!ctrl.state().collection);

@@ -37,7 +37,7 @@ function header(g,m){
     bars(g,30,51,32,5,C.cyan,C.line);
     text(g,'ATM LINK',87,50,189,34,C.white);
     g.fillRect(277,19,2,36,C.line);
-    text(g,['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E','Локализация','Подписка SIM','Регистрация','Входящие SMS','Сети РФ','B7F314','NTRM / REG','ID Provisioning','Сверка SIM','Разделы MGU','STATUS_LESEN','Связь с BMW'][m.page],307,50,305,34,C.white);
+    text(g,m.page===19&&m.profilePage===10?'PDP / APN':['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E','Локализация','Подписка SIM','Регистрация','Входящие SMS','Сети РФ','B7F314','NTRM / REG','ID Provisioning','Сверка SIM','Разделы MGU','STATUS_LESEN','Связь с BMW'][m.page],307,50,305,34,C.white);
     const pos=m.page===5?19:m.page===18?1:m.page===19?2:m.page>5?m.page+1:m.page?m.page+2:0;
     for(let i=0;i<20;i++)g.roundRect(614+13*i,32,10,7,3,i===pos?C.cyan:C.line);
     if(m.page>=6){
@@ -189,7 +189,7 @@ function progress(g,m){
     const steps=[['network','Сеть и eSIM'],['d26e','Профили ATM2  /  D26E'],
         ['localization','Локализация, регистрация и ошибки ATM2'],
         ['subscription','Настройки подписки SIM'],['mguTrace','Статус трассировки MGU'],
-        ['provisioning','MGU  /  53 раздела, режим OTA и доступность сервиса'],['atmProvisioning','ATM2  /  D0D3, D0CE, D25F и публичный APN']];
+        ['provisioning','MGU  /  53 раздела, режим OTA и доступность сервиса'],['atmProvisioning','ATM2  /  D0D3, D0CE, D25F, E405 и D035']];
     bars(g,30,51,32,5,C.cyan,C.line);
     text(g,s.withInternet?'Интернет MGU и диагностика ATM2':s.withDns?'Максимальный отчёт':'Полный отчёт',87,50,680,36,C.white);
     text(g,s.step===steps.length?'Сверка каталога и счётчиков ACM':'Шаг '+(s.step+1)+' из '+steps.length,1550,50,530,32,C.cyan,'right');
@@ -247,7 +247,7 @@ function exportQR(g,m){
     if(t.report.statusOnly){
         const r=t.report,full=r.privateData;
         text(g,full?'Личный отчёт UDS':'Статусы ATM2',546,128,994,45,full?C.warn:C.cyan);
-        text(g,'Ответов 62   '+r.successful+' из 4     /     Скачано   '+t.downloads,546,179,995,30,C.white);
+        text(g,'Ответов 62   '+r.successful+' из 5     /     Скачано   '+t.downloads,546,179,995,30,C.white);
         const names={subscriber:'IMSI NAD',nad:'NAD',activeProfile:'D26E',d0ce:'D0CE',mgu:'MGU'};
         text(g,'310 / 170     '+(r.matched.length?r.matched.map(k=>names[k]).join('  ·  '):'Совпадений нет или данных мало'),546,229,988,30,C.soft);
         g.roundRect(544,254,1000,99,16,C.panel);
@@ -808,22 +808,24 @@ function statusScreen(g,m){
     const labels={ok:'Прочитано',format:'Формат неизвестен',rejected:'Отказ',skipped:'Пропущено',
         timeout:'Нет ответа',transport:'Ошибка канала',offline:'Нет связи',noInterface:'Нет интерфейса',
         busy:'Занято',occupied:'Канал занят',unavailable:'Нет данных',noRecords:'Нет записей',partial:'Частично',empty:'Пусто'};
-    const rows=[['d0d3','Статус записи Provisioning'],['d0ce','Параметры Provisioning'],['d26e','Профили SIM'],['d25f','Идентификатор eUICC']];
+    const rows=[['d0d3','Статус записи Provisioning'],['d0ce','Параметры Provisioning'],['d26e','Профили SIM'],['d25f','Идентификатор eUICC'],['d035','Последнее соединение ATM2']];
     for(let i=0;i<rows.length;i++){
-        const key=rows[i][0],y=81+77*i,done=s.rows[key],wait=reading&&s.key===key;
-        g.roundRect(30,y,1540,70,12,wait?C.line:i%2?C.panel:C.stripe);
-        text(g,'0'+(i+1),54,y+46,65,28,C.muted);
-        text(g,'ID;0x'+key.toUpperCase(),144,y+46,302,31,C.cyan);
-        text(g,rows[i][1],486,y+46,681,31,C.white);
-        text(g,wait?'Чтение…':labels[done]||'—',1536,y+46,363,28,wait?C.cyan:done==='ok'?C.good:done?C.warn:C.muted,'right');
+        const key=rows[i][0],y=81+61*i,done=s.rows[key],wait=reading&&s.key===key;
+        g.roundRect(30,y,1540,56,12,wait?C.line:i%2?C.panel:C.stripe);
+        text(g,'0'+(i+1),54,y+39,65,28,C.muted);
+        text(g,'ID;0x'+key.toUpperCase(),144,y+39,302,31,C.cyan);
+        text(g,rows[i][1],486,y+39,681,31,C.white);
+        text(g,wait?'Чтение…':labels[done]||'—',1536,y+39,363,28,wait?C.cyan:done==='ok'?C.good:done?C.warn:C.muted,'right');
     }
-    footer(g,m,reading?(s.privateData?'Личный отчёт с полными ответами':'Чтение четырёх параметров ATM2'):
+    footer(g,m,reading?(s.privateData?'Личный отчёт с полными ответами':'Чтение пяти параметров ATM2'):
         '«Снимок» — отчёт без личных номеров. Дважды «Линия» — полный ответ.',
         reading?'«Экран» отменит сбор. После завершения откроется QR.':
-        'Личный файл содержит VIN и идентификаторы SIM. Сначала подключите телефон к Wi-Fi автомобиля.',reading?C.cyan:C.warn);
+        'В личном файле есть VIN, IP и номера SIM. Сначала подключите телефон к Wi-Fi автомобиля.',reading?C.cyan:C.warn);
 }
 
 function connectivityScreen(g,m){
+    if(m.profilePage===10)return pdpScreen(g,m);
+    if(m.profilePage===9)return lastConnectionScreen(g,m);
     if(m.profilePage===8)return internetScreen(g,m);
     if(m.profilePage===1)return necemaScreen(g,m);
     if(m.profilePage===2)return ipScreen(g,m);
@@ -867,7 +869,7 @@ function connectivityScreen(g,m){
         updateFailed:'MGU сообщает об ошибке обновления сервисов',updating:'MGU обновляет сервисы',
         updateSuccessReported:'MGU сообщает об успешном обновлении',dataOnly:'Канал подключён. Связь с My BMW пока не подтверждена.'};
     footer(g,m,title[info.check]||'Доступность My BMW пока неизвестна',
-        'Дважды «Отчёт» — TLS и DNS Cloudflare, DNS BMW. «Линия» откроет NECEMA.',
+        'Дважды «Отчёт» — TLS и DNS Cloudflare, DNS BMW. «Линия» откроет D035.',
         ['registrationDenied','dataDisconnected','bmwChannelDisconnected','noValidCertificatesReported','updateFailed'].includes(info.check)?C.warn:C.cyan);
 }
 
@@ -909,6 +911,63 @@ function backendPanel(g,x,w,title,tag,items){
         text(g,key,x+25,y,361,26,C.soft);
         text(g,value==null?'—':String(value),x+w-24,y,w-418,27,value==null?C.muted:color||C.white,'right');
     });
+}
+function pdpScreen(g,m){
+    const c=m.lastConnectivity||{},p=c.pdp||{},a=p.atm2||{},u=a.publicApn||{},h=p.mgu||{};
+    const dns=h.resolvers||{},cmp=p.comparison||{};
+    const absent=p.observedAt?'Нет данных':null;
+    const field=x=>!x?null:x.state==='noKnownReader'?'Нет в каталоге':'Не подтверждено';
+    const address={ipv4:'IPv4',ipv6:'IPv6',empty:'Пусто',unspecified:'Нулевой IP'};
+    const apn={named:'Имя получено',inactive:'Неактивен',hidden:'Скрыто',empty:'Пусто'};
+    const state={timeout:'Тайм-аут',rejected:'Отказ',skipped:'Пропущено',format:'Формат неизвестен'};
+    const comparison={same:'Совпадают',different:'Различаются',unavailable:'Нет сравнения'};
+    const review=(p.access||{}).at;
+    const mguIp=(h.dataCommunication||{}).addresses;
+    const count=x=>x?x.ipv4+' / '+x.ipv6:absent;
+    const catalog=p.catalog||{};
+    const tag=catalog.interfaces?String(catalog.interfaces):'ID7';
+    backendPanel(g,30,747,'Каталог MGU · интерфейсы',tag,[
+        ['AT / RIL',!review?null:review==='noKnownReader'?'В каталоге нет':'Не подтверждено'],
+        ['PDP / активные CID',field(a.contexts)],
+        ['Service APN',field(a.serviceApn)],
+        ['Шлюз / DNS модема',field(a.gateway)],
+        ['Public и Service APN',comparison[cmp.publicVsService]]]);
+    const stamp=p.observedAt?'  ·  '+new Date(p.observedAt).toISOString().slice(11,19)+' UTC':'';
+    backendPanel(g,797,773,'Данные отчёта'+stamp,'IP',[
+        ['Public APN · E405',apn[u.apn]||state[u.state]||absent,C.cyan],
+        ['Последний IP · D035',address[(a.lastIp||{}).ip]||state[(a.lastIp||{}).state]||absent,C.cyan],
+        ['MGU · IP v4 / v6',count(mguIp)],
+        ['MGU · DNS v4 / v6',dns.state==='read'?count(dns):absent],
+        ['Public и APN из MGU',comparison[cmp.publicVsConfigured]]]);
+    const titles={lastWithInactivePublic:'D035 содержит адрес при неактивном Public APN',
+        lastUnknown:'Нет подтверждённого ответа D035 с адресом',noLastAddress:'В D035 нет ненулевого IP',
+        publicUnknown:'Есть адрес D035, данных E405 недостаточно',sameAddress:'Адреса D035 и E405 совпали',
+        differentAddresses:'В D035 и E405 разные адреса',lastOnly:'В D035 есть адрес, сравнение пока недоступно'};
+    footer(g,m,titles[p.outcome]||'Для чтения нажмите «Снимок» или соберите отчёт со сводки',
+        'IP и DNS на MGU не подтверждают активный PDP модема. «Линия» откроет NECEMA.',C.cyan);
+}
+function lastConnectionScreen(g,m){
+    const c=m.lastConnectivity||{},r=c.lastConnection||{},a=c.publicApn||{};
+    const state={notRead:'Нет замера',skipped:'Пропущено',ok:'Прочитано',format:'Формат неизвестен',
+        rejected:'Отказ',timeout:'Нет ответа',occupied:'Канал занят',offline:'Нет связи',noInterface:'Нет интерфейса',
+        transport:'Ошибка канала',unavailable:'Нет данных',empty:'Пустой ответ'};
+    const label={0:'Нет регистрации',1:'В сети',2:'Поиск',3:'Нет покрытия',4:'Роуминг',
+        5:'Роуминг, ограничено',16:'Ограничено',255:'Неизвестно'};
+    const match={same:'Совпадает',different:'Отличается',unknown:'Нет сравнения'};
+    const ip={ipv4:'IPv4',ipv6:'IPv6',empty:'Не указан',unspecified:'Нулевой адрес'};
+    const hex=x=>'0x'+x.toString(16).toUpperCase().padStart(2,'0');
+    const status=r.status==null?null:hex(r.status)+' · '+(label[r.status]||'Код неизвестен');
+    const radio=r.radio==='unmapped'?hex(r.technology):r.radio==='unknown'?'Неизвестно':r.radio;
+    const at=r.at?new Date(r.at).toISOString().slice(11,19)+' UTC':null;
+    backendPanel(g,30,747,'Последнее соединение','D035',[
+        ['Ответ ATM2',r.nrc!=null?'NRC '+hex(r.nrc):state[r.state]||(r.state?'Недоступно':'Нет замера'),r.state==='ok'?C.cyan:C.warn],
+        ['Регистрация ATM2',status],['Код сети',/^0+$/.test(r.network)?'Нет кода':r.network],
+        ['Радиосеть',radio],['Сигнал',r.signal==null?null:r.signal+' / 5']]);
+    backendPanel(g,797,773,'Адреса соединений','IP',[
+        ['Последний IP · D035',ip[r.ip],C.cyan],['Публичный IP · E405',ip[a.ip]],
+        ['Сравнение с E405',match[r.publicMatch]],['Сравнение с MGU',match[r.mguMatch]],['Время чтения D035',at]]);
+    footer(g,m,r.state==='ok'?'Адрес мог сохраниться от предыдущего подключения':'Для нового замера нажмите «Отчёт» на сводке',
+        'D035 не подтверждает доступ к BMW. «Линия» откроет PDP / APN.',C.cyan);
 }
 function internetScreen(g,m){
     const c=m.lastConnectivity||{},r=c.internet||{},test=r.control||{};

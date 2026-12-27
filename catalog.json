@@ -5,8 +5,8 @@
       "id": "atm_link",
       "kind": "app",
       "title": "ATM Link",
-      "version": "1.24.0",
-      "description": "Optional dual-stack TLS test on MGU, DNS results and ATM2 status. Choose full or filtered QR export.",
+      "version": "1.26.0",
+      "description": "PDP / APN: ATM2 D035 and E405 responses with timestamps, MGU IP and DNS. Choose full or filtered QR export.",
       "mguHmi": [
         "ID7"
       ],
@@ -14,17 +14,17 @@
       "icon": "atm_link.png",
       "iconSha256": "c35a3df0c62fa119dad0e0e3eb9a488e965f437854f905db001e5ddd00c4c5bd",
       "artifact": {
-        "name": "atm_link@1.24.0.tgz",
-        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.24.0/atm_link%401.24.0.tgz",
-        "size": 1120470,
-        "sha256": "98a83b945ac510ec1e5e6f10349b1b68d96d6f4ffe765408d049452804c88582"
+        "name": "atm_link@1.26.0.tgz",
+        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.26.0/atm_link%401.26.0.tgz",
+        "size": 1124991,
+        "sha256": "20252286576d8ea7425cdf6bb941c8c86b3a6dc937729bb98214d5f865c2cbab"
       },
       "author": "skalitov-bit",
-      "highest": "1.24.0",
+      "highest": "1.26.0",
       "texts": {
         "ru": {
           "title": "ATM Link",
-          "description": "Проверка интернета MGU по IPv4 и IPv6 без DNS по подтверждению. Личный отчёт по QR, маскировка по кнопке «Линия»."
+          "description": "PDP / APN. Сравнение D035 и E405, статусы каналов ATM2, IP и DNS головного устройства. Личный отчёт по QR, маскировка по кнопке «Линия»."
         }
       },
       "requires": {
@@ -54,7 +54,7 @@
       },
       "artifact": {
         "name": "atm-link-report@1.0.1.tgz",
-        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.24.0/atm-link-report%401.0.1.tgz",
+        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.26.0/atm-link-report%401.0.1.tgz",
         "size": 3319,
         "sha256": "54cf62582685c29fd89ca5d3662b5f568e66d1110332d0a62e42fca300e91d50"
       }
