@@ -84,6 +84,14 @@ async function run(t){
     return t.batch.result;
 }
 async function controllerTest(auto,withDns){
+    const tls=require('tls'),originalConnect=tls.connect,targets=[];
+    tls.connect=options=>{
+        targets.push(options.host);
+        const socket=new (require('events').EventEmitter)();
+        socket.authorized=true;socket.destroy=()=>{};
+        setImmediate(()=>{socket.emit('connect');socket.emit('secureConnect');});
+        return socket;
+    };
     const dns=require('dns'),lookup=dns.lookup,requests=[];
     const base=path.resolve('dist/atm_link/source/javascript');
     const {Canvas}=require('../kit/runtime/canvas');
@@ -160,11 +168,16 @@ async function controllerTest(auto,withDns){
         if(auto){
             await sleep(20);
             dns.lookup=(host,o,cb)=>{
+                    if(host==='cloudflare-dns.com')return cb({code:'ENOTFOUND'});
                     requests.push([host,o.family]);
                     if(o.family===6)cb(null,[{family:6,address:'2001:db8::1'}]);
                     else cb({code:'ENOTFOUND'});
                 };
-            if(withDns){
+            if(withDns==='internet'){
+                buttons.PAGE();buttons.PAGE();assert.strictEqual(ctrl.state().page,19);
+                buttons.REPORT();assert(!ctrl.state().collection&&!requests.length&&!targets.length);
+                buttons.REPORT();assert(ctrl.state().collection.withInternet);
+            }else if(withDns){
                 buttons.PAGE();buttons.PAGE();buttons.LINE();buttons.LINE();
                 buttons.SAVE();assert(!ctrl.state().collection);assert.strictEqual(requests.length,0);
                 buttons.SAVE();assert(ctrl.state().collection.withDns);
@@ -187,6 +200,10 @@ async function controllerTest(auto,withDns){
             }
             for(let i=0;!ctrl.state().transfer.confirmation&&i<260;i++)await sleep(50);
             const question=ctrl.state().transfer;
+            assert.strictEqual(targets.length,withDns==='internet'?2:0);
+            const testResult=question.report.connectivity.internet;
+            assert.strictEqual(testResult.verdict,withDns==='internet'?'tlsAndLookup':'notRequested');
+            assert.strictEqual(testResult.atmInternet,'unverified');
             assert(question.confirmation&&question.confirmation.zip&&question.confirmation.bytes>0);
             assert.strictEqual(question.qr,null);assert.strictEqual(opens,0);
             assert.strictEqual(question.report.collection.scope,auto==='occupied'?'standard':'maximum');
@@ -313,6 +330,7 @@ async function controllerTest(auto,withDns){
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,5);
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,6);
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,7);
+        buttons.LINE();assert.strictEqual(ctrl.state().profilePage,8);
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,0);
         for(let i=0;i<6;i++)buttons.PAGE();
         assert.strictEqual(ctrl.state().page,7);assert.strictEqual(t.sent.length,0);
@@ -364,7 +382,7 @@ async function controllerTest(auto,withDns){
         assert.strictEqual(ctrl.state().localization.state,'idle');
         assert.strictEqual(ctrl.state().subscription.state,'idle');
     }finally{
-        dns.lookup=lookup;
+        dns.lookup=lookup;tls.connect=originalConnect;
         if(show)show(false);Share.prototype.open=original;
         const file=path.join(temp,'atm-link-history.json');
         if(fs.existsSync(file))fs.unlinkSync(file);
@@ -400,6 +418,7 @@ async function test(){
     assert.strictEqual(cancel.sent.length,1);assert.strictEqual(cancel.batch.result.state,'cancelled');
     await controllerTest();
     await controllerTest('ok',true);
+    await controllerTest('ok','internet');
     for(const mode of ['statusSafe','statusPrivate','ok','occupied','cancel'])await controllerTest(mode);
     console.log('One-button report: serial reads, QR retry, cancellation, cooldown, partial results OK');
     console.log('Localization: fixed reads, filters, snapshots, timeouts, partial results, privacy and cancellation OK');

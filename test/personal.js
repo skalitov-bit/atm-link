@@ -17,6 +17,7 @@ async function run(){
     const endpoint='https://bocs.example.invalid/service';
     const personal=new Personal();
     const c=new Collector({provisioningChannel:async emit=>({
+        networkSetting:async key=>({errorInfo:0,value:key==='dns.nameserver'?'2001:db8::1 192.0.2.1':key==='gprs/apn'?'test.example.invalid':''}),
         formats:{},close(){},meta:async()=>null,filter:async names=>{
             if(!names.includes('necema'))return;
             emit('xml','necema',x);
@@ -36,6 +37,9 @@ async function run(){
     assert(!JSON.stringify([report,c.docs]).includes('example.invalid'));
     assert(c.result.redacted>0);
     const j=JSON.parse(full.body);
+    assert.deepStrictEqual(j.connectivity.internet.configuredValues,{apn:'test.example.invalid',nameserver:['2001:db8::1','192.0.2.1']});
+    assert.strictEqual(c.result.networkSettings.apn,'received');
+    assert(!safe.body.includes('2001:db8::1')&&!safe.body.includes('test.example.invalid'));
     assert.strictEqual(j.mguProvisioning.xmlText.necema,x);
     assert.strictEqual(j.mguProvisioning.formats.necema.json.bocs_url,endpoint);
     assert.strictEqual(j.mguProvisioning.formats.necema.map.hub,'North America');

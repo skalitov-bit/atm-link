@@ -76,6 +76,7 @@ class Collector{
             if(channel)channel.close();
             if(reason==='cancelled'){this.result={state:reason};this.docs=null;return;}
             s.finishedAt=Date.now();s.stop=reason;
+            if(s.networkSettings)for(const a of s.networkSettings.attempts)if(a.state==='pending')a.state='unfinished';
             let knownReceived=0,usable=0;
             for(const name of Object.keys(values)){
                 const entry=s.sections[name],v=values[name];
@@ -194,6 +195,7 @@ class Collector{
             // missing sections after both filters, within the same overall deadline.
             await readMode(channel,active,s,values);
             if(active())await modem.probe(channel,active,values,trace,routeKey,context);
+            if(active()&&personal)await require('./internet').settings(channel,active,personal,s);
             for(const name of retry){
                 if(!active())return;
                 if(values[name])continue;

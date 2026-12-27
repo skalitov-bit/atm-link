@@ -254,6 +254,10 @@ async function provisioningChannel(onData,active){
                 if(key!=='otaID'&&key!=='provisioningAttributes')throw Error('unknown');
                 return p.getValue(key,1600);
             }),
+            networkSetting:expression=>call(()=>{
+                if(!['gprs.apn','gprs/apn','dns.nameserver','dns/nameserver'].includes(expression))throw Error('unknown');
+                return p.callMethod('getValue',{expression},1300);
+            }),
             filter:section=>call(()=>p.callMethod('setFilterForProvisioningData',{section},2000)),
             query:expression=>call(()=>p.callMethod('getValueJSON',{expression},2200))};
     }catch(e){close();throw e;}
@@ -290,4 +294,29 @@ async function telematicAvailability(active){
     }catch(e){return 'error';}
     finally{if(p&&p.shutdown)nativeTick(()=>p.shutdown()).catch(()=>{});}
 }
-module.exports = { watch, atmStatusChannel, provisioningChannel, telematicAvailability };
+// One read per collection. Do not retain or log certificate material.
+async function certificateDates(active,reduce){
+    if(!someip)return {state:'noRuntime'};
+    let p;
+    try{
+        const cfg=loadConfig('de.bmw.infotainment.telematic.certificatemanager.CertificateManager');
+        await nativeTick(async()=>{
+            if(!active())return;
+            p=await someip.buildProxy(cfg,'1');
+            if(active())await p.init();
+        });
+        if(!active()||!p)return {state:'cancelled'};
+        if(p.isAvailable){
+            let seen=false;
+            for(let i=0;i<10&&active();i++){
+                if(await nativeTick(()=>active()&&p.isAvailable())){seen=true;break;}
+                await new Promise(resolve=>setTimeout(resolve,100));
+            }
+            if(!seen)return {state:'notSeen'};
+        }
+        const data=await nativeTick(()=>active()?p.getValue('allCertificates',2200):null);
+        return active()?reduce(data):{state:'cancelled'};
+    }catch(e){return {state:'unavailable'};}
+    finally{if(p&&p.shutdown)nativeTick(()=>p.shutdown()).catch(()=>{});}
+}
+module.exports = { certificateDates, watch, atmStatusChannel, provisioningChannel, telematicAvailability };

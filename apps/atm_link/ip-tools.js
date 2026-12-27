@@ -105,4 +105,4 @@ function combine(byFormat){
     }
     return out;
 }
-module.exports={count,analyze,combine,signature:row=>signatures.get(row)};
+module.exports={bytes,count,analyze,combine,signature:row=>signatures.get(row)};

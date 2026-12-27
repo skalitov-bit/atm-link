@@ -55,6 +55,7 @@ class Personal{
         const docs=documents(provisioning,this.formats,this);
         const statusLesen=status.summary(Object.assign({d26e:report.d26e},report.atmProvisioning),report.simEvidence,this.jobs);
         const connectivity=Object.assign({},report.connectivity);
+        if(this.configuredValues)connectivity.internet=Object.assign({},connectivity.internet,{configuredValues:this.configuredValues});
         if(this.publicApn)connectivity.publicApn=Object.assign({},connectivity.publicApn,this.publicApn);
         return prepare(Object.assign({},report,{privateData:true,provisioning,statusLesen,connectivity,
             mguProvisioning:JSON.parse(docs.details)}),docs);

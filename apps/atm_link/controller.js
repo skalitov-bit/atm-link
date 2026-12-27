@@ -82,6 +82,8 @@ function start(ctx) {
             timeline.flush(now,true);
             diag.timeline=timeline.summary();
             diag.modem=modem.report(log,report.connectivity,provision.result,diag.routes.comparison,diag.timeline);
+            report.connectivity.internet=require('./internet').summarize(diag.internetControl,report.connectivity,provision.result,personal.jobs);
+            delete diag.internetControl;
             lastConnectivity=report.connectivity;report.statusLesen=require('./status-lesen').safeReport(reader.result,atmProv.result,report.simEvidence);lastProvision=provision.result;report.collection=collection;report.provisioning=provision.result;}
         if(collection){
             report.radioLines=radioSnapshot(now);
@@ -107,7 +109,7 @@ function start(ctx) {
         const simEvidence=require('./sim-evidence').analyze(v,results.d26e,results,now);
         const statusLesen=statusApi.summary(results,simEvidence,raw);
         // Keep private frames only in the short-lived local download, never in the UI model.
-        report={app:'ATM Link',version:'1.23.0',utc:new Date(now).toISOString(),
+        report={app:'ATM Link',version:'1.24.0',utc:new Date(now).toISOString(),
             history:[],simEvidence,statusOnly:true,privateData:!!raw,
             matched:statusLesen.network310170.seenIn,
             successful:Object.keys(statusLesen.jobs).filter(k=>statusLesen.jobs[k].JOB_STATUS==='POSITIVE').length};
@@ -120,8 +122,11 @@ function start(ctx) {
     function advance(now){
         if(!run)return;
         if(provision.job&&run.received!==provision.result.received){run.received=provision.result.received;dirty=true;}
-        if(busy())return;
         const s=run;
+        if(s.withInternet&&s.before&&s.before.state!=='pending'&&!s.control){
+            s.control=require('./internet').start(()=>model.view(Date.now(),s.line,health));
+        }
+        if(busy())return;
         if(!s.step){
             const v=model.view(now,chosen,health);
             const ready=v.code&&v.home&&M.ok(v.ps)&&M.ok(v.cs);
@@ -147,7 +152,7 @@ function start(ctx) {
             if(why){atmProv.skip(why,provision.result.metadata);s.results.atmProvisioning=why;s.step++;}
         }
         if(s.step===keys.length){
-            if(catalog.job||s.observer.pending()||s.before.state==='pending')return;
+            if(catalog.job||s.observer.pending()||s.before.state==='pending'||(s.control&&s.control.pending()))return;
             if(!s.after)s.after=require('./connectivity').sample(subs.ACM1,()=>run===s);
             if(s.after.state==='pending')return;
             if(timeline.capture.job){
@@ -158,9 +163,11 @@ function start(ctx) {
             if(!v.code||!v.home||!M.ok(v.ps)||!M.ok(v.cs))s.results.network='partial';
             const ok=keys.filter(k=>s.results[k]==='ok').length;
             modem.observe(s.log,v,now);
+            const observation=s.observer.close();
+            if(s.control)observation.internetControl=s.control.close();
             run=null;page=5;profilePage=0;dirty=true;
             freeze(v,now,{mode:'automatic',scope:s.withDns?'maximum':'standard',dnsRequested:s.withDns,startedAt:s.start,finishedAt:now,line:s.line,
-                state:ok===keys.length?'ok':'partial',ok,total:keys.length,steps:s.results},require('./connectivity').traffic(s.before,s.after),s.observer.close(),s.log);
+                state:ok===keys.length?'ok':'partial',ok,total:keys.length,steps:s.results},require('./connectivity').traffic(s.before,s.after),observation,s.log);
             return;
         }
         const c=checks[s.step-1];
@@ -170,6 +177,7 @@ function start(ctx) {
         s.started=c===atmProv?atmProv.start(provision.result.metadata,null,true,personal):c===probe?probe.start(subs.Provisioning1,model.view(now,1),reader.result,batch.result,journal.rows):c===reader||c===provision?c.start(personal):c.start();
     }
     function cancelRun(){
+        if(run&&run.control)run.control.close();
         if(run&&run.observer)run.observer.close();
         run=null;personal=null;
         catalog.cancel();checks.forEach(c=>c.cancel());
@@ -256,11 +264,17 @@ function start(ctx) {
             frozenSim=report.simEvidence;
             stopShare();page=16;profilePage=0;render(true);return;
         }
-        if(page===19&&k==='LINE'){profilePage=(profilePage+1)%8;refresh();render(true);return;}
+        if(page===19&&k==='LINE'){profilePage=(profilePage+1)%9;refresh();render(true);return;}
         if(page===16)frozenSim=null;
         if(page===17&&k==='LINE'){show('Разделы MGU общие для обеих линий');render(true);return;}
         if(k==='REPORT'||((page===17||page===19)&&(k==='SAVE'||k==='QR'))){
             if(busy()){show('Дождитесь текущей проверки');render(true);return;}
+            const withInternet=page===19&&k==='REPORT';
+            if(withInternet&&!confirm){
+                pending=k;deadline=now+5500;
+                show('Ещё раз «Отчёт» для TLS к Cloudflare по IPv4 и IPv6, DNS Cloudflare и BMW');
+                render(true);return;
+            }
             const withDns=k==='REPORT'||(page===19&&profilePage===2&&k==='SAVE');
             if(withDns&&k==='SAVE'&&!confirm){
                 pending=k;deadline=now+5500;
@@ -271,7 +285,7 @@ function start(ctx) {
             checks.forEach(c=>c.reset());
             catalog.start();
             personal=new (require('./personal').Personal)();
-            run={withDns,start:now,step:0,results:{}};
+            run={withInternet,withDns,start:now,step:0,results:{}};
             refresh();render(true);return;
         }
         if(page===16&&k==='SAVE'){
@@ -345,7 +359,7 @@ function start(ctx) {
             if(page===5){stopShare();page=0;}
             else {if(page===7)reader.cancel();if(page===8||page===10||page===12||page===13)batch.cancel();if(page===9)probe.cancel();if(page===11||page===14)inbox.cancel();if(page===15)atmProv.cancel();page=page===0?18:page===18?19:page===19?1:page===4?6:page===17?0:page+1;
                 if(page===14)catalog.start();}
-            profilePage=0;
+            profilePage=page===19&&lastConnectivity&&lastConnectivity.internet.requested?8:0;
         }else if(page===5){
             if(k==='SAVE'){if(report&&report.collection){openPrepared();}else freeze(v,now);}
             else {stopShare();page=0;}

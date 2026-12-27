@@ -22,7 +22,8 @@ function unit() {
         for(const f of a.fields)eq(p.attributes[f],'rs');
         eq(p.methods||[],a.name==='ACM'?['getTransferCount']:a.name==='Provisioning'?['getValueJSON','setFilterForProvisioningData','getValue']:[]);
     }
-    eq(Object.keys(spec.signals).length,13);
+    eq(Object.keys(spec.signals).length,14);
+    eq(manifest.proxies['de.bmw.infotainment.telematic.certificatemanager.CertificateManager'],{instances:'1',attributes:{allCertificates:'r'}});
     eq(manifest.proxies['de.bmw.infotainment.systemfunctions.diagnostics.job.SysInfra.DiagSysInfraLogTrace'].methods,['StatusInternalTrace']);
     eq(m.parse('registerState',{registerStateStructure:{circuitSwitchedNetworkRegisterState:{value:0},packetSwitchedNetworkRegisterState:'REGISTRATION_DENIED'}}),{cs:0,ps:3});
     eq(m.parse('registerState',{value:[{packetSwitchedNetworkRegisterState:1}]}).ps,1);

@@ -50,7 +50,17 @@ function observe(signals,withDns){
     const http={source:'DUMM.transferFinished',instance:'1',selective:true,state:'pending',total:0,invalid:0,
         errors:{},classes:[0,0,0,0,0,0],recent:[]};
     const result={source:'MGU',startedAt:Date.now(),certificateCheck:{state:'pending'},http,dns:{state:withDns?'pending':'notRequested'}};
-    let closed=false,timer,poll;
+    let closed=false,timer,poll,dateTimer;
+    result.certificateDates={state:'unavailable'};
+    if(signals&&typeof signals.certificateDates==='function'){
+        result.certificateDates={state:'pending'};
+        const live=()=>!closed&&result.certificateDates.state==='pending';
+        const done=v=>{if(live()){clearTimeout(dateTimer);result.certificateDates=v||{state:'format'};}};
+        dateTimer=setTimeout(()=>done({state:'timeout'}),5000);
+        Promise.resolve().then(()=>live()?signals.certificateDates(live,
+            data=>require('./certificate-dates').summarize(data,Date.now())):null)
+            .then(done).catch(()=>done({state:'unavailable'}));
+    }
     const channels=[];
     const shutdown=ch=>{try{if(ch&&ch.shutdown)Promise.resolve(ch.shutdown()).catch(()=>{});}catch(e){}};
     const active=()=>!closed&&result.certificateCheck.state==='pending';
@@ -83,12 +93,12 @@ function observe(signals,withDns){
     },()=>finish({state:'unavailable'}));
     return {
         dnsProgress:()=>dnsJob&&dnsJob.progress(),
-        pending:()=>!closed&&(active()||result.dns.state==='pending'),
+        pending:()=>!closed&&(active()||result.dns.state==='pending'||result.certificateDates.state==='pending'),
         close(){
             if(!closed){
-                closed=true;clearTimeout(timer);clearInterval(poll);if(dnsJob)dnsJob.cancel();
+                closed=true;clearTimeout(dateTimer);clearTimeout(timer);clearInterval(poll);if(dnsJob)dnsJob.cancel();
                 for(const c of channels)shutdown(c);
-                for(const key of ['http','dns','certificateCheck'])if(result[key].state==='pending')result[key].state='unfinished';
+                for(const key of ['http','dns','certificateCheck','certificateDates'])if(result[key].state==='pending')result[key].state='unfinished';
                 result.finishedAt=Date.now();
             }
             return result;

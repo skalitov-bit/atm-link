@@ -1,10 +1,10 @@
 {
   "id": "atm_link",
-  "version": "1.23.0",
+  "version": "1.24.0",
   "title": "ATM Link",
   "loggingId": "ATML",
   "vendor": "custom",
-  "description": "Личный отчёт по QR без маскировки разделов MGU, адресов NECEMA и ответов ATM2. Кнопка «Линия» включает маскировку.",
+  "description": "Проверка интернета MGU по IPv4 и IPv6 без DNS по подтверждению. Личный отчёт по QR, маскировка по кнопке «Линия».",
   "mguHmi": [
     "ID7"
   ],
@@ -112,6 +112,11 @@
         "StatusCertificateManagementReadoutStatus"
       ],
       "_optional": "Existing MGU certificate check status"
+    },
+    "de.bmw.infotainment.telematic.certificatemanager.CertificateManager": {
+      "_instances": "1",
+      "_optional": "Read certificate date metadata for the report",
+      "allCertificates": "r"
     },
     "de.bmw.infotainment.telematic.dumm.DUMM": {
       "_instances": "1",

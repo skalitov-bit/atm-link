@@ -215,7 +215,12 @@ view.timeline.routeCaptures={switches:4,capturedSwitches:3,records:[
     sampleRoute(96000,'OTA',null,14,6,10,42),sampleRoute(64000,'DAS','OTA',70,11,60,98,'different'),
     sampleRoute(61700,'OTA','DAS',14,6,10,60,'different'),sampleRoute(1250,'DAS','OTA',null,null,null,590),
     sampleRoute(660,'OTA','DAS',14,6,10,37,'same')]};
-png('route-capture',view);delete view.timeline;
+png('route-capture',view);
+view.profilePage=8;view.lastConnectivity.ipSummary={ipv4:0,ipv6:2};
+view.lastConnectivity.internet={control:{families:{ipv4:{lookup:'timeout',state:'noRoute',tcp:false,tls:false,addressMatch:'unknown'},
+    ipv6:{lookup:'timeout',state:'verified',tcp:true,tls:true,addressMatch:'same'}}},verdict:'tlsOnly'};
+bd.dns={families:{ipv4:{attempts:[{},{},{}],successes:0},ipv6:{attempts:[{},{},{}],successes:0}}};
+png('internet',view);delete view.timeline;
 
 view.page=5;view.profilePage=0;view.note='';
 view.transfer={personal:true,confirmation:{bytes:28162,zip:true},report:{utc:new Date(now).toISOString(),

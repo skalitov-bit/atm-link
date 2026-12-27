@@ -77,6 +77,24 @@ async function run(){
     events.transferFinished('private','private',{httpResponseCode:200,errorCode:0});
     active=false;events.transferFinished([0,0,{httpResponseCode:201,errorCode:0}]);
     assert.deepStrictEqual(received,[[503,4],[200,0]]);
+    online=true;
+    const settingsChannel=await mod.exports.provisioningChannel(()=>{},()=>true);
+    let scalarCalls=0;
+    mock.callMethod=async(name,args)=>{
+        assert.strictEqual(name,'getValue');
+        assert.strictEqual(args.expression,'gprs.apn');scalarCalls++;
+        return {errorInfo:0,value:'apn.invalid'};
+    };
+    assert.strictEqual((await settingsChannel.networkSetting('gprs.apn')).value,'apn.invalid');
+    await assert.rejects(settingsChannel.networkSetting('unrelated'));
+    assert.strictEqual(scalarCalls,1);settingsChannel.close();
+    const beforeCert=mock.getValue;
+    let reads=0;
+    mock.getValue=async f=>{reads++;assert.strictEqual(f,'allCertificates');return [{validTo:7}];};
+    assert.strictEqual(await mod.exports.certificateDates(()=>true,rows=>rows[0].validTo),7);
+    await mod.exports.certificateDates(()=>false,()=>{throw Error('inactive');});
+    assert.strictEqual(reads,1);
+    mock.getValue=beforeCert;
     console.log('Mock SOME/IP OK: fetch, notification, visibility, loss, return');
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

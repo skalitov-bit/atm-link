@@ -191,7 +191,7 @@ function progress(g,m){
         ['subscription','Настройки подписки SIM'],['mguTrace','Статус трассировки MGU'],
         ['provisioning','MGU  /  53 раздела, режим OTA и доступность сервиса'],['atmProvisioning','ATM2  /  D0D3, D0CE, D25F и публичный APN']];
     bars(g,30,51,32,5,C.cyan,C.line);
-    text(g,s.withDns?'Максимальный отчёт':'Полный отчёт',87,50,680,36,C.white);
+    text(g,s.withInternet?'Интернет MGU и диагностика ATM2':s.withDns?'Максимальный отчёт':'Полный отчёт',87,50,680,36,C.white);
     text(g,s.step===steps.length?'Сверка каталога и счётчиков ACM':'Шаг '+(s.step+1)+' из '+steps.length,1550,50,530,32,C.cyan,'right');
     steps.forEach(([key,title],i)=>{
         const y=77+i*46,active=i===s.step,done=i<s.step,ok=s.results[key]==='ok';
@@ -824,6 +824,7 @@ function statusScreen(g,m){
 }
 
 function connectivityScreen(g,m){
+    if(m.profilePage===8)return internetScreen(g,m);
     if(m.profilePage===1)return necemaScreen(g,m);
     if(m.profilePage===2)return ipScreen(g,m);
     if(m.profilePage===3)return routeScreen(g,m);
@@ -866,8 +867,7 @@ function connectivityScreen(g,m){
         updateFailed:'MGU сообщает об ошибке обновления сервисов',updating:'MGU обновляет сервисы',
         updateSuccessReported:'MGU сообщает об успешном обновлении',dataOnly:'Канал подключён. Связь с My BMW пока не подтверждена.'};
     footer(g,m,title[info.check]||'Доступность My BMW пока неизвестна',
-        a.state==='notRead'?'Нажмите «Отчёт» для чтения APN и маршрутов. «Линия» откроет NECEMA.':
-        '«Линия» откроет NECEMA, IP и DNS, маршруты, журнал DAS/OTA, трафик, модем и автоснимки.',
+        'Дважды «Отчёт» — TLS и DNS Cloudflare, DNS BMW. «Линия» откроет NECEMA.',
         ['registrationDenied','dataDisconnected','bmwChannelDisconnected','noValidCertificatesReported','updateFailed'].includes(info.check)?C.warn:C.cyan);
 }
 
@@ -910,6 +910,31 @@ function backendPanel(g,x,w,title,tag,items){
         text(g,value==null?'—':String(value),x+w-24,y,w-418,27,value==null?C.muted:color||C.white,'right');
     });
 }
+function internetScreen(g,m){
+    const c=m.lastConnectivity||{},r=c.internet||{},test=r.control||{};
+    const dns=(c.backendDiagnostics||{}).dns||{},families=dns.families||{};
+    const states={verified:'Подтверждён',timeout:'Тайм-аут',noRoute:'Нет маршрута',noSource:'Нет адреса',
+        hostUnreachable:'Узел недоступен',unsupported:'Недоступно',denied:'Нет доступа',refused:'Отказ',
+        reset:'Сброс',date:'Срок сертификата',identity:'Имя не совпало',trust:'Нет доверия',
+        closed:'Закрыто',tlsError:'Ошибка TLS',socketError:'Ошибка сети',cancelled:'Отменено'};
+    for(const n of [4,6]){
+        const key='ipv'+n,f=families[key],v=(test.families||{})[key];
+        const match={same:'Совпал',different:'Отличается',unknown:'Неизвестно'};
+        backendPanel(g,n===4?30:797,n===4?747:773,'Интернет MGU   /   IPv'+n,'443',[
+            ['DNS Cloudflare',v?{resolved:'Есть ответ',failed:'Ошибка',empty:'Нет адресов',timeout:'Тайм-аут',unsupported:'Недоступно'}[v.lookup]:null,
+                v&&v.lookup==='resolved'?C.good:C.warn],
+            ['DNS www.bmw.com',f?f.successes+' из '+f.attempts.length:null,f&&f.successes?C.good:C.warn],
+            ['TCP без DNS',v?v.tcp?'Есть связь':states[v.state]:null,v&&v.tcp?C.good:C.warn],
+            ['TLS Cloudflare',v?v.tcp?states[v.state]:'Не установлен':null,v&&v.tls?C.good:C.warn],
+            ['Совпадение IP с MGU',v?match[v.addressMatch]:null]]);
+    }
+    const label={tlsAndLookup:'MGU установил TLS и получил ответ DNS',tlsOnly:'TLS по IP работает. DNS не вернул адреса двух узлов',
+        controlLookupOnly:'TLS и DNS Cloudflare работают. Для имени BMW нет ответа',
+        tcpOnly:'Есть TCP. Проверка TLS не пройдена',noLocalPath:'MGU не нашёл маршрут или исходный адрес',
+        unsupported:'Проверка TLS недоступна на MGU',inconclusive:'Нет подтверждения связи с контрольным узлом'};
+    footer(g,m,label[r.verdict]||'Дважды «Отчёт» — проверка интернета MGU',
+        'Тест с MGU не подтверждает доступ ATM2 к My BMW. «Линия» откроет сводку связи.',C.cyan);
+}
 function modemScreen(g,m){
     const d=m.lastConnectivity||{},r=(d.backendDiagnostics||{}).modem||{},config=r.configuration||{};
     const prev=r.sincePrevious||{},p=config.sourcePolicy||{},ip=config.ipPolicy||{},a=prev.bmw||{};
@@ -922,7 +947,7 @@ function modemScreen(g,m){
         ['Телефония ACM',['Неизвестно','Недоступна','Доступна','Занята','Вызов'][r.phoneState]],
         ['Источник APN в GPRS',source[p.value||p.state]],
         ['Режим IP модема',policy[ip.value]||source[ip.state]],
-        ['Служебный APN ATM2','Не проверен',C.muted],
+        ['MGU · gprs.apn',d.internet&&d.internet.mguSettings&&d.internet.mguSettings.apn==='received'?'В личном файле':'Нет данных',C.soft],
         ['Записи журнала связи',r.events&&r.events.length]]);
     const diff=x=>x&&(x.delta>0?'+':'')+x.delta;
     backendPanel(g,797,773,'Сравнение замеров','v4 / v6',[
@@ -955,7 +980,8 @@ function necemaScreen(g,m){
     const msg={ok:'Прочитан сохранённый результат',partial:'Прочитана часть статусов',rejected:'MGU отклонил чтение',
         timeout:'MGU не ответил вовремя',format:'Неизвестный формат ответа',transport:'Ошибка связи с MGU',unavailable:'Чтение недоступно'};
     footer(g,m,d.at?(msg[cert.state]||'Нет результата')+'    ·    '+J.stamp(d.at):'Нажмите «Отчёт» для чтения статусов MGU',
-        '«Линия» откроет IP и DNS. Дата относится к отчёту. Новая проверка сертификатов не запускается.',C.cyan);
+        b.certificateDates&&b.certificateDates.parsed?'MGU X.509   /   По дате действуют '+b.certificateDates.inWindow+'   ·   Истекли '+b.certificateDates.expired+'   ·   Привязка к NECEMA неизвестна':
+        '«Линия» откроет IP и DNS. Сроки сертификатов NECEMA не подтверждены.',C.cyan);
 }
 
 function ipScreen(g,m){
@@ -978,7 +1004,7 @@ function ipScreen(g,m){
             ['Успешные DNS-запросы',f?f.successes+' из '+attempts.length:'Без запроса',!f?C.muted:f.successes===attempts.length?C.good:C.warn],
             ['Последняя попытка',result,last&&last.state==='resolved'?C.good:C.warn]]);
     });
-    footer(g,m,'«Отчёт» — все проверки, включая DNS для www.bmw.com',
+    footer(g,m,'Дважды «Отчёт» — TLS по IP и DNS для www.bmw.com',
         'До 10 секунд на попытку. DNS использует сеть MGU. «Линия» откроет маршруты.',C.cyan);
 }
 function routeScreen(g,m){
@@ -1033,7 +1059,7 @@ function captureScreen(g,m){
     }
     footer(g,m,t.saveFailed?'Не удалось сохранить журнал':rows.length?
         'Автоснимки при смене DAS / OTA    ·    Получено '+s.capturedSwitches+' из '+s.switches:'Ожидание источника Provisioning',
-        'Сравнение с предыдущим полным снимком MGU. «Отчёт» добавит журнал в ZIP. «Линия» вернёт сводку.',
+        '«Линия» откроет проверку интернета MGU. Два нажатия «Отчёт» запустят TLS и DNS.',
         t.saveFailed?C.warn:C.cyan);
 }
 
