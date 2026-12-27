@@ -828,6 +828,7 @@ function connectivityScreen(g,m){
     if(m.profilePage===2)return ipScreen(g,m);
     if(m.profilePage===3)return routeScreen(g,m);
     if(m.profilePage===4)return timelineScreen(g,m);
+    if(m.profilePage===7)return captureScreen(g,m);
     if(m.profilePage===6)return modemScreen(g,m);
     if(m.profilePage===5)return trafficScreen(g,m.lastConnectivity||{backend:{storedIssues:[]}},m);
     const link=require('./connectivity'),v=m.v,pair=m.atmProvisioning||{},prov=m.lastProvision||{};
@@ -866,7 +867,7 @@ function connectivityScreen(g,m){
         updateSuccessReported:'MGU сообщает об успешном обновлении',dataOnly:'Канал подключён. Связь с My BMW пока не подтверждена.'};
     footer(g,m,title[info.check]||'Доступность My BMW пока неизвестна',
         a.state==='notRead'?'Нажмите «Отчёт» для чтения APN и маршрутов. «Линия» откроет NECEMA.':
-        '«Линия» откроет NECEMA, IP и DNS, маршруты, журнал DAS/OTA, трафик и модем.',
+        '«Линия» откроет NECEMA, IP и DNS, маршруты, журнал DAS/OTA, трафик, модем и автоснимки.',
         ['registrationDenied','dataDisconnected','bmwChannelDisconnected','noValidCertificatesReported','updateFailed'].includes(info.check)?C.warn:C.cyan);
 }
 
@@ -932,7 +933,7 @@ function modemScreen(g,m){
         ['BMW RX / TX, байт',a.state==='difference'?pair(a.receivedBytes,a.sentBytes):null]]);
     footer(g,m,!d.at?'Нажмите «Отчёт» для сбора показаний':prev.state==='compared'?
         'Сравнение с замером от '+J.stamp(prev.from):'Для сравнения нужны два замера с доступными маршрутами',
-        'Настройки MGU не подтверждают активный APN и маршруты ATM2. «Линия» вернёт сводку.',C.cyan);
+        'Настройки MGU не подтверждают активный APN и маршруты ATM2. «Линия» откроет автоснимки.',C.cyan);
 }
 
 function necemaScreen(g,m){
@@ -1000,6 +1001,42 @@ function routeScreen(g,m){
     footer(g,m,b.timeline&&b.timeline.saveFailed?'Ошибка сохранения журнала':title[diff.state]||'Нажмите «Отчёт» для чтения маршрутов',
         'Из Provisioning MGU. Рабочие маршруты ATM2 неизвестны. «Линия» откроет журнал DAS/OTA.',C.cyan);
 }
+function captureScreen(g,m){
+    const t=m.timeline||{},s=t.routeCaptures||{},rows=(s.records||[]).slice(-5).reverse();
+    const columns=[55,337,630,848,1042,1250,1545];
+    const state={pending:'Ожидание',partial:'Частично',empty:'Пусто',timeout:'Тайм-аут',superseded:'Источник сменился',
+        interrupted:'Прервано',offline:'Нет связи',unavailable:'Нет данных',notReady:'Не готово',invalidExpression:'Нет метода',
+        format:'Ошибка формата',limited:'Частые смены',clockChanged:'Смена времени'};
+    const fmt=n=>n==null?'—':String(n);
+    g.roundRect(30,80,1540,300,18,C.panel);
+    ['Время MGU','Источник','IPv4 / IPv6','HTTP, с','Замер, мс','Состав маршрутов'].forEach((title,i)=>
+        text(g,title,columns[i],124,columns[i+1]-columns[i]-15,26,C.cyan));
+    g.fillRect(55,143,1490,2,C.line);
+    rows.forEach((r,i)=>{
+        const c=r.comparison,ok=r.state==='received';
+        let outcome=state[r.state]||'Первый замер';
+        let color=ok?C.soft:C.warn;
+        if(ok&&c){
+            const both=[c.net.contents,c.net6.contents];
+            if(both.includes('different')){outcome='Изменился';color=C.cyan;}
+            else if(both.every(x=>x==='same')){outcome='Совпадает';color=C.good;}
+            else outcome='Не проверен';
+        }
+        const values=[J.stamp(r.at),r.fromSource?'С '+r.fromSource+' на '+r.source:r.source+' · начало',
+            ok||r.state==='partial'?fmt(r.net)+' / '+fmt(r.net6):'—',fmt((r.dumm||{}).http_response_timeout),fmt(r.elapsedMs),outcome];
+        if(i%2)g.fillRect(45,151+i*44,1510,43,C.stripe);
+        values.forEach((v,j)=>text(g,v,columns[j],182+i*44,columns[j+1]-columns[j]-15,26,j===5?color:j===1?C.cyan:C.white));
+    });
+    if(!rows.length){
+        text(g,'Автоснимки маршрутов DAS / OTA',55,231,1410,35,C.white);
+        text(g,'Оставьте приложение открытым. Первый ответ MGU станет исходным замером.',55,290,1420,28,C.soft);
+    }
+    footer(g,m,t.saveFailed?'Не удалось сохранить журнал':rows.length?
+        'Автоснимки при смене DAS / OTA    ·    Получено '+s.capturedSwitches+' из '+s.switches:'Ожидание источника Provisioning',
+        'Сравнение с предыдущим полным снимком MGU. «Отчёт» добавит журнал в ZIP. «Линия» вернёт сводку.',
+        t.saveFailed?C.warn:C.cyan);
+}
+
 function timelineScreen(g,m){
     const b=(m.lastConnectivity||{}).backendDiagnostics||{},t=m.timeline||b.timeline||{},h=b.http||{},u=b.updates||{};
     const rows=(t.events||[]).slice(-5).map(x=>{

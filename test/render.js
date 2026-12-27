@@ -207,6 +207,15 @@ view.profilePage=3;png('routes',view);
 bd.timeline={switches:1,lastSwitch:{at:now},events:[{kind:'failure',inferred:true,at:now-40000},{kind:'initial',source:'DAS',at:now-3500},
     {kind:'date',date:'14.03.2024',at:now-1000},{kind:'switch',fromSource:'DAS',source:'OTA',at:now-500},{kind:'availability',startable:0,at:now}]};
 view.profilePage=4;png('timeline',view);
+view.profilePage=7;view.timeline={};png('capture-empty',view);
+const sampleRoute=(offset,source,fromSource,net,net6,http,elapsedMs,contents)=>({
+    at:now-offset,source,fromSource,net,net6,state:net?'received':'superseded',
+    elapsedMs,dumm:{http_response_timeout:http},comparison:contents?{net:{contents},net6:{contents}}:null});
+view.timeline.routeCaptures={switches:4,capturedSwitches:3,records:[
+    sampleRoute(96000,'OTA',null,14,6,10,42),sampleRoute(64000,'DAS','OTA',70,11,60,98,'different'),
+    sampleRoute(61700,'OTA','DAS',14,6,10,60,'different'),sampleRoute(1250,'DAS','OTA',null,null,null,590),
+    sampleRoute(660,'OTA','DAS',14,6,10,37,'same')]};
+png('route-capture',view);delete view.timeline;
 
 view.page=5;view.profilePage=0;view.note='';
 view.transfer={confirmation:{bytes:28162,zip:true},report:{utc:new Date(now).toISOString(),

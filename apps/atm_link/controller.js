@@ -36,6 +36,13 @@ function start(ctx) {
     const atmProv=new (require('./atm-provisioning').Pair)(ctx.signals,()=>{dirty=true;});
     let staged=null,asking=false;
     let lastConnectivity=null,lastProvision=null,frozenSim=null,report=null,qr=null,qrValue='',lastStatus='',lastCount=0;
+    let routeReader=null;
+    timeline.changed=()=>{dirty=true;};
+    timeline.reader=dispatch=>{
+        const read=routeReader||(subs.Provisioning1||{}).readRouteSnapshot;
+        if(!visible||!read)return null;
+        return read(()=>visible&&dispatch());
+    };
     function sample(now){
         const a=model.view(now,1),b=model.view(now,2);
         if(a.home||a.counts.Telephone1||(!b.counts.Telephone2&&a.fields&&!journal.last[2]))journal.observe(a,now);
@@ -98,7 +105,7 @@ function start(ctx) {
         const simEvidence=require('./sim-evidence').analyze(v,results.d26e,results,now);
         const statusLesen=statusApi.summary(results,simEvidence,raw);
         // Keep private frames only in the short-lived local download, never in the UI model.
-        report={app:'ATM Link',version:'1.21.0',utc:new Date(now).toISOString(),
+        report={app:'ATM Link',version:'1.22.0',utc:new Date(now).toISOString(),
             history:[],simEvidence,statusOnly:true,privateData:!!raw,
             matched:statusLesen.network310170.seenIn,
             successful:Object.keys(statusLesen.jobs).filter(k=>statusLesen.jobs[k].JOB_STATUS==='POSITIVE').length};
@@ -141,6 +148,10 @@ function start(ctx) {
             if(catalog.job||s.observer.pending()||s.before.state==='pending')return;
             if(!s.after)s.after=require('./connectivity').sample(subs.ACM1,()=>run===s);
             if(s.after.state==='pending')return;
+            if(timeline.capture.job){
+                if(s.waitCapture==null)s.waitCapture=now;
+                if(now>=s.waitCapture&&now-s.waitCapture<3000)return;
+            }
             const v=model.view(now,s.line,health);
             if(!v.code||!v.home||!M.ok(v.ps)||!M.ok(v.cs))s.results.network='partial';
             const ok=keys.filter(k=>s.results[k]==='ok').length;
@@ -240,7 +251,7 @@ function start(ctx) {
             frozenSim=report.simEvidence;
             stopShare();page=16;profilePage=0;render(true);return;
         }
-        if(page===19&&k==='LINE'){profilePage=(profilePage+1)%7;refresh();render(true);return;}
+        if(page===19&&k==='LINE'){profilePage=(profilePage+1)%8;refresh();render(true);return;}
         if(page===16)frozenSim=null;
         if(page===17&&k==='LINE'){show('Разделы MGU общие для обеих линий');render(true);return;}
         if(k==='REPORT'||((page===17||page===19)&&(k==='SAVE'||k==='QR'))){
@@ -335,7 +346,7 @@ function start(ctx) {
             render(true);return;
         }
         if(page===4&&k==='REMOVE'){
-            if(!journal.rows.length&&!batch.observations.length&&!timeline.rows.length&&!timeline.baseline)show('Журнал пуст');
+            if(!journal.rows.length&&!batch.observations.length&&!timeline.rows.length&&!timeline.capture.rows.length&&!timeline.baseline)show('Журнал пуст');
             else if(!confirm){pending=k;deadline=now+5500;show('Ещё раз «Удалить» для очистки журнала');}
             else {
                 try{journal.clear();timeline.clear();staged=null;lastConnectivity=null;batch.observations=[];show('Журнал очищен');}
@@ -401,14 +412,14 @@ function start(ctx) {
                 sample(now);
                 health[s.key]='ok';dirty=true;
             };});
-            const opts={active:()=>visible,readError:f=>{
+            const opts={active:()=>visible,routeReader:read=>{if(s.key==='Provisioning1')routeReader=read;},readError:f=>{
                 if(!visible)return;
                 if(f==='profiles'||s.name==='EsimProxy'||f==='nadInfo'){
                     health[s.key+'#'+f]='error';dirty=true;
                 }
             },availability:a=>{
                 health[s.key]=a?'ready':'offline';
-                if(!a){if(s.name==='Provisioning')timeline.reset();model.drop(s);if(run&&run.log)modem.observe(run.log,model.view(Date.now(),run.line),Date.now());s.fields.forEach(f=>delete health[s.key+'#'+f]);}
+                if(!a){if(s.name==='Provisioning'){timeline.capture.cancel('offline');timeline.reset();}model.drop(s);if(run&&run.log)modem.observe(run.log,model.view(Date.now(),run.line),Date.now());s.fields.forEach(f=>delete health[s.key+'#'+f]);}
                 dirty=true;
             }};
             Promise.resolve().then(()=>ctx.signals.watch(s.iface,s.instance,cb,ctx.log,opts)).then(h=>{
@@ -422,6 +433,7 @@ function start(ctx) {
         if(visible===on)return;
         if(!on){
             if(run)cancelRun();
+            timeline.capture.cancel();
             sample(Date.now());journal.flush(Date.now(),true);timeline.flush(Date.now(),true);
             staged=null;lastConnectivity=null;lastProvision=null;statusReads.reset();stopShare();atmProv.reset();reader.reset();batch.reset();probe.reset();inbox.reset();catalog.cancel();if(page===5)page=0;
         }

@@ -1,10 +1,10 @@
 {
   "id": "atm_link",
-  "version": "1.21.0",
+  "version": "1.22.0",
   "title": "ATM Link",
   "loggingId": "ATML",
   "vendor": "custom",
-  "description": "Диагностика модема, настроек APN и IP. Сравнение маршрутов MGU и трафика BMW. Отчёт по QR с подтверждением.",
+  "description": "Автоматические снимки маршрутов MGU при переключениях DAS/OTA. Сравнение IPv4, IPv6 и DUMM в отчёте по QR.",
   "mguHmi": [
     "ID7"
   ],

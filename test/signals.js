@@ -58,6 +58,18 @@ async function run(){
     const c=await mod.exports.watch('de.bmw.infotainment.systemfunctions.diagnostics.job.Security.DiagcertificateManagement','Inst1',{},null,{active:()=>true});
     assert.strictEqual((await c.readCertificateStatus(9,()=>true)).handleOut,9);
     await assert.rejects(c.readCertificateStatus(9,()=>false));
+    let routeRead,nativeCalls=0;
+    mock.callMethod=(name,args,ms)=>{
+        assert.strictEqual(name,'getValueJSON');assert.strictEqual(ms,1800);
+        assert.strictEqual(JSON.stringify(args),JSON.stringify({expression:['routing_table','dumm']}));
+        nativeCalls++;return {errorInfo:0,value:['{}','{}']};
+    };
+    const provisioning=await mod.exports.watch(m.services.Provisioning.iface,'1',{},null,
+        {active:()=>true,routeReader:f=>{routeRead=f;}});
+    assert.strictEqual(routeRead,provisioning.readRouteSnapshot);
+    assert.strictEqual((await routeRead(()=>true)).errorInfo,0);
+    assert.strictEqual(await routeRead(()=>false),null);
+    assert.strictEqual(nativeCalls,1);
     const received=[];
     const d=await mod.exports.watch('de.bmw.infotainment.telematic.dumm.DUMM','1',{},null,{active:()=>active,outcome:(...args)=>received.push(args)});
     assert(d.listening);

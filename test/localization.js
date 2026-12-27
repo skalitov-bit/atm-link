@@ -108,6 +108,7 @@ async function controllerTest(auto,withDns){
         },query:async()=>({errorInfo:1})
     }),watch:async (iface,instance,cb,log,opts)=>{
         if(auto==='ok'&&iface.endsWith('.Provisioning')&&cb.provisioningDataState){
+            opts.routeReader(async dispatch=>dispatch()?{errorInfo:0,value:['{"net":["192.0.2.0/24"],"net6":["::/0"]}','{}']}:null);
             cb.provisioningDataState(2);cb.provisioningDataState(3);
         }
         if(auto==='ok'&&iface.endsWith('.DiagcertificateManagement'))return {available:true,readCertificateStatus:async handleOut=>({handleOut,AppErrorType:'DF_OK',STAT_CERTIFICATES:3})};
@@ -241,6 +242,9 @@ async function controllerTest(auto,withDns){
                     assert(!JSON.stringify(exported).includes('2001:db8'));
                 }else assert.strictEqual(b.dns.state,'notRequested');
                 assert.strictEqual(b.timeline.switches,1);
+                assert.strictEqual(b.timeline.routeCaptures.capturedSwitches,1);
+                assert.strictEqual(b.timeline.routeCaptures.records[0].state,'superseded');
+                assert.strictEqual(b.timeline.routeCaptures.records[1].net6,1);
                 assert.strictEqual(b.modem.activePdpRead,false);
                 assert(b.modem.events.length>0);
                 assert.strictEqual(b.modem.sincePrevious.state,'baseline');
@@ -290,6 +294,7 @@ async function controllerTest(auto,withDns){
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,4);
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,5);
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,6);
+        buttons.LINE();assert.strictEqual(ctrl.state().profilePage,7);
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,0);
         for(let i=0;i<6;i++)buttons.PAGE();
         assert.strictEqual(ctrl.state().page,7);assert.strictEqual(t.sent.length,0);

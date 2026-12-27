@@ -112,6 +112,12 @@ async function watch(iface, instance, handlers, log, opts) {
             });
         }
         if(iface==='de.bmw.infotainment.telematic.provisioning.Provisioning'&&String(instance)==='1'){
+            // Keep the existing provider and avoid mutating the section filter.
+            res.readRouteSnapshot=dispatch=>nativeTick(()=>{
+                if(!dispatch())return null;
+                return p.callMethod('getValueJSON',{expression:['routing_table','dumm']},1800);
+            },true);
+            if(opts&&opts.routeReader)opts.routeReader(res.readRouteSnapshot);
             res.readProvisioningMeta=(key,active)=>nativeTick(()=>{
                 if(!active()||!['otaID','provisioningAttributes'].includes(key))throw Error('inactive');
                 return p.getValue(key,1600);

@@ -50,6 +50,7 @@ function summarize(rows){
 class Timeline{
     constructor(file,legacy){
         this.file=file;this.rows=[];this.baseline=null;this.dirty=false;this.failed=false;
+        this.capture=new (require('./route-capture').RouteCapture)(()=>{this.dirty=true;if(this.changed)this.changed();},()=>this.key);
         this.reset();
         try{
             if(fs.existsSync(file)){
@@ -58,6 +59,7 @@ class Timeline{
                 if(saved.version!==1||!Array.isArray(saved.events))throw Error();
                 this.rows=saved.events.slice(-limit).map(event).filter(Boolean);
                 this.baseline=snapshot(saved.previous);
+                this.capture.load(saved.captures);
                 if(typeof saved.key==='string'&&/^[0-9a-f]{64}$/.test(saved.key)){
                     this.key=saved.key;
                     for(const k of ['net','net6'])if(this.baseline&&typeof saved.previous[k+'Tag']==='string'&&/^[0-9a-f]{64}$/.test(saved.previous[k+'Tag']))
@@ -74,7 +76,7 @@ class Timeline{
     newKey(){
         try{this.key=require('crypto').randomBytes(32).toString('hex');}catch(e){this.key=null;}
     }
-    reset(){this.last={};this.lastAt=0;}
+    reset(){this.capture.cancel();this.last={};this.lastAt=0;}
     observe(at,values,inferred){
         if(!timestamp(at))return;
         if(at<this.lastAt||at-this.lastAt>45000)this.reset();
@@ -86,6 +88,10 @@ class Timeline{
         const add=(kind,extra)=>{
             const row=Object.assign({kind,at},current,extra);
             if(inferred)row.inferred=true;
+            if(!inferred&&this.reader){
+                if(kind==='state')this.capture.cancel('offline');
+                else if(kind==='initial'||kind==='switch')this.capture.capture(row,this.reader);
+            }
             this.rows.push(row);
             if(this.rows.length>limit)this.rows.shift();
             this.dirty=true;
@@ -126,15 +132,15 @@ class Timeline{
         if(!this.dirty||!force&&this.written&&now>=this.written&&now-this.written<5000)return;
         this.written=now;
         try{
-            const data={version:1,key:this.key,events:this.rows,previous:this.baseline};
+            const data={version:1,key:this.key,events:this.rows,previous:this.baseline,captures:this.capture.rows};
             fs.writeFileSync(this.file+'.tmp',JSON.stringify(data),{mode:384});
             fs.renameSync(this.file+'.tmp',this.file);this.dirty=false;this.failed=false;
         }catch(e){this.failed=true;}
     }
     clear(){
         for(const f of [this.file,this.file+'.tmp'])if(fs.existsSync(f))fs.unlinkSync(f);
-        this.rows=[];this.baseline=null;this.reset();this.newKey();this.dirty=false;this.failed=false;
+        this.capture.clear();this.rows=[];this.baseline=null;this.reset();this.newKey();this.dirty=false;this.failed=false;
     }
-    summary(){return Object.assign(summarize(this.rows),{saveFailed:this.failed});}
+    summary(){return Object.assign(summarize(this.rows),{saveFailed:this.failed,routeCaptures:this.capture.summary()});}
 }
 module.exports={Timeline};
