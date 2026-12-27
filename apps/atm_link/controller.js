@@ -34,7 +34,7 @@ function start(ctx) {
     const probe=new (require('./subscription').Probe)(()=>{dirty=true;});
     const provision=new (require('./provisioning').Collector)(ctx.signals,()=>{dirty=true;},null,()=>timeline.key,()=>model.view(Date.now(),1));
     const atmProv=new (require('./atm-provisioning').Pair)(ctx.signals,()=>{dirty=true;});
-    let staged=null,asking=false;
+    let staged=null,asking=false,personal=null;
     let lastConnectivity=null,lastProvision=null,frozenSim=null,report=null,qr=null,qrValue='',lastStatus='',lastCount=0;
     let routeReader=null;
     timeline.changed=()=>{dirty=true;};
@@ -85,9 +85,11 @@ function start(ctx) {
             lastConnectivity=report.connectivity;report.statusLesen=require('./status-lesen').safeReport(reader.result,atmProv.result,report.simEvidence);lastProvision=provision.result;report.collection=collection;report.provisioning=provision.result;}
         if(collection){
             report.radioLines=radioSnapshot(now);
-            let payload;
-            try{payload=prepare(report,provision.docs);}catch(e){payload={error:'format'};}
-            staged={report,payload};
+            let full,safe;
+            try{full=personal.build(report);}catch(e){full={error:'format'};}
+            personal=null;
+            try{safe=prepare(report,provision.docs);}catch(e){safe={error:'format'};}
+            staged={report,full,safe,payload:full};
             askToShare();
         }else{
             report.provisioningTimeline=timeline.summary();
@@ -105,7 +107,7 @@ function start(ctx) {
         const simEvidence=require('./sim-evidence').analyze(v,results.d26e,results,now);
         const statusLesen=statusApi.summary(results,simEvidence,raw);
         // Keep private frames only in the short-lived local download, never in the UI model.
-        report={app:'ATM Link',version:'1.22.0',utc:new Date(now).toISOString(),
+        report={app:'ATM Link',version:'1.23.0',utc:new Date(now).toISOString(),
             history:[],simEvidence,statusOnly:true,privateData:!!raw,
             matched:statusLesen.network310170.seenIn,
             successful:Object.keys(statusLesen.jobs).filter(k=>statusLesen.jobs[k].JOB_STATUS==='POSITIVE').length};
@@ -165,11 +167,11 @@ function start(ctx) {
         const delay=c.last!==null&&now>=c.last?Math.max(0,c.last+10000-now):0;
         s.wait=Math.ceil(delay/1000);dirty=true;
         if(delay)return;
-        s.started=c===atmProv?atmProv.start(provision.result.metadata,null,true):c===probe?probe.start(subs.Provisioning1,model.view(now,1),reader.result,batch.result,journal.rows):c.start();
+        s.started=c===atmProv?atmProv.start(provision.result.metadata,null,true,personal):c===probe?probe.start(subs.Provisioning1,model.view(now,1),reader.result,batch.result,journal.rows):c===reader||c===provision?c.start(personal):c.start();
     }
     function cancelRun(){
         if(run&&run.observer)run.observer.close();
-        run=null;
+        run=null;personal=null;
         catalog.cancel();checks.forEach(c=>c.cancel());
     }
     function state(){
@@ -181,8 +183,8 @@ function start(ctx) {
                 qrValue=value;
             }
         }
-        return {now,frozenSim,prepared:!!staged&&!staged.payload.error,lastProvision,lastConnectivity,timeline:page===19?timeline.summary():null,statusReads:statusReads.status,v:model.view(now,run&&run.line||chosen,health),collection:run,atmProvisioning:atmProv.result,page:page,profilePage:profilePage,d26e:reader.result,localization:batch.result,subscription:probe.result,inbox:inbox.summary(),ntrm:catalog.summary(),rows:journal.rows,failed:journal.failed,
-            transfer:{qr:share.url?qr:null,report:report,status:share.status,
+        return {now,frozenSim,prepared:!!staged&&(!staged.full.error||!staged.safe.error),lastProvision,lastConnectivity,timeline:page===19?timeline.summary():null,statusReads:statusReads.status,v:model.view(now,run&&run.line||chosen,health),collection:run,atmProvisioning:atmProv.result,page:page,profilePage:profilePage,d26e:reader.result,localization:batch.result,subscription:probe.result,inbox:inbox.summary(),ntrm:catalog.summary(),rows:journal.rows,failed:journal.failed,
+            transfer:{personal:!!(staged&&staged.report===report&&staged.payload===staged.full),qr:share.url?qr:null,report:report,status:share.status,
                confirmation:asking?{zip:!!staged.payload.archive,bytes:staged.payload.bytes,error:staged.payload.error}:null,downloads:share.downloads,
                left:Math.max(0,Math.ceil((share.expires-now)/1000))},saved:saved,chosen:chosen,health:health,note:now<noteUntil?note:''};
     }
@@ -214,9 +216,12 @@ function start(ctx) {
             render(true);return;
         }
         if(asking){
-            if(k==='QR'&&!staged.payload.error)openPrepared();
+            if(k==='LINE'){
+                staged.payload=staged.payload===staged.full?staged.safe:staged.full;
+                dirty=true;
+            }else if(k==='QR'&&!staged.payload.error)openPrepared();
             else if(k==='PAGE'){
-                const ok=!staged.payload.error;
+                const ok=!staged.full.error||!staged.safe.error;
                 stopShare();page=0;profilePage=0;
                 if(!ok)staged=null;
                 show(ok?'Доступ закрыт. «QR» вернёт готовый отчёт.':'Передача не запускалась');
@@ -265,6 +270,7 @@ function start(ctx) {
             staged=null;stopShare();lastConnectivity=null;lastProvision=null;page=0;profilePage=0;
             checks.forEach(c=>c.reset());
             catalog.start();
+            personal=new (require('./personal').Personal)();
             run={withDns,start:now,step:0,results:{}};
             refresh();render(true);return;
         }

@@ -192,7 +192,10 @@ async function controllerTest(auto,withDns){
             assert.strictEqual(question.report.collection.scope,auto==='occupied'?'standard':'maximum');
             assert.strictEqual(question.report.radioLines.length,2);
             assert(!JSON.stringify(question.report).includes(privateId));
-            buttons.SAVE();buttons.REPORT();buttons.LINE();buttons.REMOVE();
+            assert.strictEqual(question.personal,true);
+            buttons.LINE();assert.strictEqual(ctrl.state().transfer.personal,false);
+            buttons.LINE();assert.strictEqual(ctrl.state().transfer.personal,true);
+            buttons.SAVE();buttons.REPORT();buttons.REMOVE();
             assert(ctrl.state().transfer.confirmation);assert.strictEqual(opens,0);
             const frames=t.sent.length;
             if(!withDns){
@@ -205,7 +208,19 @@ async function controllerTest(auto,withDns){
             assert(!ctrl.state().transfer.confirmation);assert.strictEqual(t.sent.length,frames);
             assert(exported);assert.strictEqual(ctrl.state().page,5);
             assert(openedPayload.archive&&openedPayload.archive.length===question.confirmation.bytes);
-            assert.deepStrictEqual(JSON.parse(openedPayload.body),JSON.parse(JSON.stringify(question.report)));
+            const download=JSON.parse(openedPayload.body);
+            assert(download.privateData&&openedPayload.privateData&&!download.provisioning.filtered);
+            assert.strictEqual(download.statusLesen.privateData,true);
+            assert.strictEqual(download.provisioning.redacted,0);
+            if(auto==='ok'){
+                assert.strictEqual(download.connectivity.publicApn.name,'test.apn');
+                assert.strictEqual(download.statusLesen.jobs.D25F.STAT.STAT_EUICC_ID_TEXT,privateId);
+                assert.strictEqual(download.statusLesen.jobs.D0CE.STAT.STAT_VIN_TEXT,'TESTCAR1234567890');
+                assert(download.statusLesen.jobs.D26E._RESPONSE);
+                assert.strictEqual(download.provisioning.providerMetadata.provisioningAttributes.vin,privateId);
+                assert.deepStrictEqual(download.mguProvisioning.formats.routing_table.json.net,['192.0.2.0/24']);
+            }
+            assert(!JSON.stringify(ctrl.state()).includes(privateId));
             const originalPayload=openedPayload;
             assert.strictEqual(opens,1);
             assert.strictEqual(exported.current.home,'232003');
@@ -282,8 +297,11 @@ async function controllerTest(auto,withDns){
             buttons.PAGE();assert.strictEqual(ctrl.state().page,0);
             assert(ctrl.state().prepared);
             buttons.QR();assert(ctrl.state().transfer.confirmation);
+            buttons.LINE();assert(!ctrl.state().transfer.personal);buttons.QR();
+            assert(!openedPayload.privateData&&!openedPayload.body.includes(privateId));
+            assert.deepStrictEqual(JSON.parse(openedPayload.body),JSON.parse(JSON.stringify(question.report)));
             show(false);assert(!ctrl.state().prepared);assert(!ctrl.state().transfer.report);
-            assert.strictEqual(opens,2);
+            assert.strictEqual(opens,3);
             return;
         }
         buttons.PAGE();buttons.PAGE();assert.strictEqual(ctrl.state().page,19);

@@ -33,8 +33,9 @@ function collectMeta(meta,k,v){
     meta[k+'State']=v===undefined||v===null||v===''?'empty':
         (k==='otaID'?meta.otaID:meta.currentProvId)?'received':'idUnavailable';
 }
-function documents(status,values){
-    const json=Object.create(null),lines=['<?xml version="1.0" encoding="UTF-8"?>','<provisioning source="MGU" filtered="true">'];
+function documents(status,values,original){
+    const filtered=!original;
+    const json=Object.create(null),lines=['<?xml version="1.0" encoding="UTF-8"?>','<provisioning source="MGU" filtered="'+filtered+'">'];
     for(const name of Object.keys(values)){
         const v=values[name],row=status.sections[name];
         const fromXML=row.xmlSource,fromJSON=row.jsonSource;
@@ -42,9 +43,9 @@ function documents(status,values){
         lines.push('  <section name="'+name+'" source="'+fromXML+'">'+xml(v[fromXML])+'</section>');
     }
     lines.push('</provisioning>');
-    const details=JSON.stringify({source:'MGU',filtered:true,originalDocument:false,
+    const details=JSON.stringify({source:'MGU',filtered,originalDocument:false,xmlText:original&&original.xmlText,
         diagnostics:status.diagnostics,networkHints:status.networkHints,sections:status.sections,formats:values});
-    return {details,xml:lines.join('\n')+'\n',json:JSON.stringify({source:'MGU',filtered:true,sections:json})+'\n'};
+    return {details,xml:lines.join('\n')+'\n',json:JSON.stringify({source:'MGU',filtered,sections:json})+'\n'};
 }
 class Collector{
     constructor(signals,change,timing,routeKey,context){
@@ -56,7 +57,7 @@ class Collector{
     }
     reset(){this.cancel();this.result={state:'idle'};this.docs=null;}
     cancel(){if(this.job)this.job.finish('cancelled');}
-    start(){
+    start(personal){
         if(this.job)return false;
         this.last=Date.now();this.docs=null;
         const s=this.result={state:'reading',at:this.last,source:'MGU',filtered:true,originalDocument:false,
@@ -115,11 +116,12 @@ class Collector{
             const entry=s.sections[n];
             if(fmt==='query'&&values[n]&&values[n].json!==undefined)return;
             let obj;
-            try{obj=sanitize(fmt,raw,n,routeKey);}catch(e){obj={state:'format'};}
+            try{obj=sanitize(fmt,raw,n,routeKey,!!personal);}catch(e){obj={state:'format'};}
             if(obj.state==='received'){
                 const size=Buffer.byteLength(JSON.stringify(obj.value));
                 if(size>65536||used+size>524288){s.limited=true;obj={state:'limit'};}
                 else{
+                    if(personal)personal.section(n,fmt,obj.tree,raw);
                     used+=size;
                     if(!values[n]){values[n]=Object.create(null);counts[n]=Object.create(null);s.received++;}
                     values[n][fmt]=obj.value;
@@ -155,7 +157,7 @@ class Collector{
             if(!active()){channel.close();return;}
             s.formats=channel.formats;
             for(const k of ['otaID','provisioningAttributes']){
-                try{const x=await channel.meta(k);if(active())collectMeta(s.metadata,k,x);}
+                try{const x=await channel.meta(k);if(active()){collectMeta(s.metadata,k,x);if(personal)personal.meta(k,x);}}
                 catch(e){if(active())s.metadata[k+'State']='unavailable';}
                 if(!active())return;
             }
@@ -211,4 +213,4 @@ class Collector{
         return true;
     }
 }
-module.exports={sections,Collector,collectMeta};
+module.exports={sections,Collector,collectMeta,documents};

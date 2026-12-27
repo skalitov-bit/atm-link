@@ -7,20 +7,22 @@ function page(count,p,hasZip,statusOnly,privateData){
         '<h1>ATM2 · STATUS_LESEN</h1><p>D0D3 · D0CE · D26E · D25F</p><p>'+
         (privateData?'<strong>Личный файл с полными ответами UDS. Может содержать VIN, IMEI, IMSI и номера SIM. Не публикуйте файл.</strong>':'Личные идентификаторы и полные положительные ответы скрыты.')+
         '</p><a download href="report.json">Скачать JSON</a><p>Запросы выполнены через MGU. Статусы и поля расшифрованы ATM Link. После загрузки закройте QR.</p></html>';
+    const warning=privateData?'<p><strong>Личный отчёт без маскировки. В файле могут быть VIN, данные SIM и служебные адреса. Не публикуйте файл или QR.</strong></p>':'';
     const summary=p?'<p>Provisioning · '+p.knownReceived+' из '+p.known+' известных разделов. Разделов с открытыми значениями — '+p.usable+'. Скрыто полей — '+p.redacted+'.</p>'+
         (hasZip?'<a download href="report.zip">Скачать отчёт ZIP</a><p>В route-captures.json находятся автоматические замеры при смене DAS/OTA. В modem.json доступны параметры подключения, повторное чтение маршрутов и сравнение замеров. В connectivity.json собрана диагностика связи BMW. В backend-diagnostics.json доступны статусы NECEMA и HTTP, проверки IPv4 и IPv6, сравнение маршрутов и журнал DAS/OTA. В mgu-provisioning.json находятся ответы по форматам, режим OTA и доступность сервиса. В atm-provisioning.json — данные ATM2. XML и JSON разделов получены через MGU. Исходных файлов OTA и DAS блока ATM2 в архиве нет.</p>':'<p>Ошибка создания ZIP. Диагностика доступна отдельно.</p>'):'';
 
     return '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
       '<title>ATM Link · Диагностика</title><style>body{background:#071423;color:white;font:18px/1.5 system-ui;margin:10vh auto;max-width:28em;padding:24px}b{color:#52d9ff}a{display:block;color:#071423;background:#52d9ff;padding:16px;border-radius:12px;text-align:center;text-decoration:none;font-weight:bold}p{color:#bfd1e7}</style>'+
-      '<b>ATM LINK &nbsp; / &nbsp; 1.22.0</b><h1>Отчёт о связи</h1><p>Сверка SIM в разделе simEvidence, показания сети и eSIM на момент сбора, сохранённый снимок и журнал. Записей в журнале — '+count+'.</p>'+
-      summary+'<a download href="report.json">Скачать диагностику JSON</a><p>В отчёте есть время и коды сетей. Передавайте файл только тем, кому доверяете. Оставьте экран QR открытым до завершения загрузки.</p></html>';
+      '<b>ATM LINK &nbsp; / &nbsp; 1.23.0</b><h1>Отчёт о связи</h1><p>Сверка SIM в разделе simEvidence, показания сети и eSIM на момент сбора, сохранённый снимок и журнал. Записей в журнале — '+count+'.</p>'+
+      warning+summary+'<a download href="report.json">Скачать диагностику JSON</a><p>В отчёте есть время и коды сетей. Передавайте файл только тем, кому доверяете. Оставьте экран QR открытым до завершения загрузки.</p></html>';
 }
 // Build the files locally. No hotspot, server, lease or URL exists at this stage.
 function prepare(report,docs){
     let body,archive=null,summary=null;
     body=JSON.stringify(report,null,2)+'\n';
-    if(Buffer.byteLength(body)>262144)body=JSON.stringify(report)+'\n';
-    if(Buffer.byteLength(body)>262144)return {error:'size'};
+    const limit=report.privateData?3145728:262144;
+    if(Buffer.byteLength(body)>limit)body=JSON.stringify(report)+'\n';
+    if(Buffer.byteLength(body)>limit)return {error:'size'};
     if(report.provisioning){
         summary=report.provisioning;
         if(docs)try{
@@ -42,7 +44,7 @@ function prepare(report,docs){
             archive=require('./archive').zip(files);
         }catch(e){archive=null;}
     }
-    return {body,archive,summary,bytes:archive?archive.length:Buffer.byteLength(body)};
+    return {body,archive,summary,privateData:!!report.privateData,bytes:archive?archive.length:Buffer.byteLength(body)};
 }
 class Share{
     constructor(options){
@@ -63,7 +65,7 @@ class Share{
         const id=this.epoch,o=this.opts,selected=o.network||hotspot.selected;
         const stop=s=>{if(id===this.epoch)this.close(s);};
         try{
-            this.statusOnly=!!report.statusOnly;this.privateData=!!report.privateData;
+            this.statusOnly=!!report.statusOnly;this.privateData=!!(report.privateData||prepared&&prepared.privateData);
             const n=selected();
             if(!n)return stop('wifi');
             const token=require('crypto').randomBytes(16).toString('hex');
@@ -71,7 +73,7 @@ class Share{
             if(payload.error)return stop(payload.error);
             this.body=payload.body;this.archive=payload.archive;this.summary=payload.summary;
             this.count=report.history.length;this.downloads=0;
-            this.filename=(report.statusOnly?(report.privateData?'ATM-Link-PRIVATE-':'ATM-Link-STATUS-'):'ATM-Link-diagnostics-')+report.utc.replace(/[^0-9TZ]/g,'-')+'.json';
+            this.filename=(report.statusOnly?(report.privateData?'ATM-Link-PRIVATE-':'ATM-Link-STATUS-'):this.privateData?'ATM-Link-PRIVATE-diagnostics-':'ATM-Link-diagnostics-')+report.utc.replace(/[^0-9TZ]/g,'-')+'.json';
             const server=this.server=require('http').createServer((req,res)=>this.respond(req,res));
             server.timeout=12000;server.maxConnections=4;server.maxHeadersCount=32;
             server.on('connection',s=>{this.clients.add(s);s.on('close',()=>this.clients.delete(s));});

@@ -5,8 +5,8 @@
       "id": "atm_link",
       "kind": "app",
       "title": "ATM Link",
-      "version": "1.22.0",
-      "description": "Capture MGU routes and DUMM settings on DAS/OTA source changes. Confirm before sharing the report by QR.",
+      "version": "1.23.0",
+      "description": "Local QR export of MGU sections and ATM2 status responses. Choose full or filtered data before sharing.",
       "mguHmi": [
         "ID7"
       ],
@@ -14,17 +14,17 @@
       "icon": "atm_link.png",
       "iconSha256": "c35a3df0c62fa119dad0e0e3eb9a488e965f437854f905db001e5ddd00c4c5bd",
       "artifact": {
-        "name": "atm_link@1.22.0.tgz",
-        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.22.0/atm_link%401.22.0.tgz",
-        "size": 1114097,
-        "sha256": "20278326aec3804d6f09821de04a57060cd20c1412121432b88c0fcc40326ba8"
+        "name": "atm_link@1.23.0.tgz",
+        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.23.0/atm_link%401.23.0.tgz",
+        "size": 1115150,
+        "sha256": "1bd0dd1f9997a590aba897efd3006ce0487d2636fe71935d92981b3d228f537b"
       },
       "author": "skalitov-bit",
-      "highest": "1.22.0",
+      "highest": "1.23.0",
       "texts": {
         "ru": {
           "title": "ATM Link",
-          "description": "Автоматические снимки маршрутов MGU при переключениях DAS/OTA. Сравнение IPv4, IPv6 и DUMM в отчёте по QR."
+          "description": "Личный отчёт по QR без маскировки разделов MGU, адресов NECEMA и ответов ATM2. Кнопка «Линия» включает маскировку."
         }
       },
       "requires": {
@@ -54,7 +54,7 @@
       },
       "artifact": {
         "name": "atm-link-report@1.0.1.tgz",
-        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.22.0/atm-link-report%401.0.1.tgz",
+        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.23.0/atm-link-report%401.0.1.tgz",
         "size": 3319,
         "sha256": "54cf62582685c29fd89ca5d3662b5f568e66d1110332d0a62e42fca300e91d50"
       }

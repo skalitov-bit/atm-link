@@ -221,7 +221,7 @@ function exportQR(g,m){
         };
         const hint=messages[s]||messages.helper;
         g.roundRect(30,85,1540,275,20,C.panel);
-        text(g,t.report&&t.report.provisioning?'ПОЛНЫЙ ОТЧЁТ  /  ZIP':'ДИАГНОСТИКА  /  JSON',68,145,1420,30,C.cyan);
+        text(g,t.personal?'ЛИЧНЫЙ ОТЧЁТ  /  БЕЗ МАСКИРОВКИ':t.report&&t.report.provisioning?'ПОЛНЫЙ ОТЧЁТ  /  ZIP':'ДИАГНОСТИКА  /  JSON',68,145,1420,30,C.cyan);
         text(g,hint[0],68,226,1410,49,C.white);
         text(g,hint[1],68,300,1420,32,C.soft);
         if(t.report&&t.report.statusOnly){
@@ -258,7 +258,7 @@ function exportQR(g,m){
         return;
     }
     const auto=t.report.collection;
-    text(g,auto?'Отчёт по Wi-Fi   ·   Полных ответов '+auto.ok+' из '+auto.total:'Полный отчёт по Wi-Fi',546,133,984,47,auto&&auto.state==='partial'?C.warn:C.white);
+    text(g,t.personal?'Личный отчёт без маскировки':auto?'Отчёт по Wi-Fi   ·   Полных ответов '+auto.ok+' из '+auto.total:'Полный отчёт по Wi-Fi',546,133,984,47,auto&&auto.state==='partial'?C.warn:C.white);
     text(g,'1. Подключите телефон к Wi-Fi автомобиля.',546,185,995,30,C.soft);
     const prov=t.report.provisioning;
     text(g,prov?'2. Сканируйте код и нажмите «Скачать отчёт ZIP».':'2. Сканируйте код и скачайте JSON. Для ZIP нажмите «Отчёт».',546,232,995,30,C.soft);
@@ -267,7 +267,7 @@ function exportQR(g,m){
     text(g,'Ссылка действует ещё '+Math.ceil(t.left/60)+' мин.    «QR» закроет доступ.',546,398,990,32,C.good);
     const cv=t.report.atmProvisioning;
     const status=cv&&cv.comparison?{sameField:'Совпадение в поле D0CE',different:'Различаются',prefixOnly:'Совпали 29 символов',unavailable:'Нет данных для сравнения'}[cv.comparison.current]:null;
-    text(g,status?'ID ATM2 и MGU   /   '+status:prov?(prov.received?'В ZIP есть XML, JSON и статус каждого раздела.':'MGU не вернул разделы. В ZIP есть диагностика и статус запросов.'):'Оставьте экран открытым до завершения загрузки.',546,444,995,27,C.soft);
+    text(g,t.personal?'Не публикуйте файл и QR. Ссылка доступна в сети автомобиля.':status?'ID ATM2 и MGU   /   '+status:prov?(prov.received?'В ZIP есть XML, JSON и статус каждого раздела.':'MGU не вернул разделы. В ZIP есть диагностика и статус запросов.'):'Оставьте экран открытым до завершения загрузки.',546,444,995,27,C.soft);
     text(g,prov?'«Линия» закроет QR и откроет SIM. Затем «Экран» покажет разделы MGU.':'«Линия» откроет сверку SIM и закроет доступ по QR.',546,485,995,25,C.muted);
 }
 
@@ -1061,8 +1061,8 @@ function shareQuestion(g,m){
     const t=m.transfer,r=t.report,c=r.collection,p=t.confirmation;
     const diag=r.connectivity.backendDiagnostics,dns=diag.dns||{},f=dns.families;
     const size=p.bytes?Math.ceil(p.bytes/1024)+' КБ':'';
-    const title=p.error?'Не удалось собрать файл':p.zip?'Передать отчёт по QR?':'Передать JSON по QR?';
-    const kind=c.scope==='maximum'?'Максимальный отчёт':'Полный отчёт';
+    const title=p.error?'Не удалось собрать файл':t.personal?'Передать личный отчёт без маскировки?':p.zip?'Передать отчёт по QR?':'Передать JSON по QR?';
+    const kind=t.personal?'Без маскировки':'С маскировкой';
     const caption=p.error?(p.error==='size'?'Превышен размер файла':'Ошибка подготовки отчёта'):
         (p.zip?kind+'    /    ZIP':'ZIP недоступен    /    JSON')+'    ·    '+size;
     g.roundRect(30,80,1540,193,20,C.panel);
@@ -1075,7 +1075,7 @@ function shareQuestion(g,m){
         65,246,1465,28,C.soft);
     if(p.error){
         text(g,'«Экран»    Вернуться к сводке',65,355,1420,37,C.cyan);
-        footer(g,m,'Передача не запускалась','Результаты диагностики доступны на экране «Связь с BMW».',C.warn);
+        footer(g,m,'Передача не запускалась','«Линия» переключает режим маскировки. Проверьте размер и повторите передачу.',C.warn);
         return;
     }
     for(const [x,key,action,color] of [[30,'QR','Да, показать код',C.cyan],[810,'Экран','Нет, вернуться к сводке',C.soft]]){
@@ -1084,6 +1084,8 @@ function shareQuestion(g,m){
         text(g,key,x+94,346,146,30,C.base,'center');
         text(g,action,x+197,347,545,33,C.white);
     }
-    footer(g,m,'Телефон сможет скачать файл по Wi-Fi автомобиля в течение 10 минут',
-        'PRIVATE в файл не входит. Можно отказаться и вернуться к отчёту кнопкой «QR» до выхода из программы.',C.cyan);
+    if(t.personal)footer(g,m,'В файле могут быть VIN, данные SIM и адреса сервисов',
+        'Ссылка по Wi-Fi на 2 минуты. Не пересылайте QR. «Линия» включит маскировку.',C.warn);
+    else footer(g,m,'Личные поля скрыты. Ссылка по Wi-Fi на 10 минут',
+        '«Линия» вернёт полный отчёт без маскировки. Повторный сбор не нужен.',C.cyan);
 }

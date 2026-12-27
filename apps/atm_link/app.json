@@ -1,10 +1,10 @@
 {
   "id": "atm_link",
-  "version": "1.22.0",
+  "version": "1.23.0",
   "title": "ATM Link",
   "loggingId": "ATML",
   "vendor": "custom",
-  "description": "Автоматические снимки маршрутов MGU при переключениях DAS/OTA. Сравнение IPv4, IPv6 и DUMM в отчёте по QR.",
+  "description": "Личный отчёт по QR без маскировки разделов MGU, адресов NECEMA и ответов ATM2. Кнопка «Линия» включает маскировку.",
   "mguHmi": [
     "ID7"
   ],

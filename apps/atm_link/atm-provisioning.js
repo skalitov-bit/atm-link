@@ -85,7 +85,7 @@ class Pair{
         this.result=Object.assign({state:reason,at:Date.now()},summary({d0ce:r,d0d3:r},metadata||{}));
         this.change();
     }
-    start(metadata,watch,readIdentity){
+    start(metadata,watch,readIdentity,personal){
         const now=Date.now();
         if(this.job||(this.last!==null&&now>=this.last&&now-this.last<10000))return false;
         this.last=now;
@@ -147,7 +147,7 @@ class Pair{
                 }
                 job.timer=setTimeout(()=>read('d0ce'),350);
             },key);
-            reader.start();
+            reader.start(personal);
         };
         read('d0d3');return true;
     }

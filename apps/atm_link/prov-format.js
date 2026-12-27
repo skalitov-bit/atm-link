@@ -1,6 +1,5 @@
 'use strict';
-// Preserve section structure, repeated elements and attributes. No raw payload
-// (including parser errors) may enter the share, logs, status or history.
+// Normal diagnostics use filtered data. A local export can also request the validated tree.
 const mask='[redacted]';
 const nameRE=/^[A-Za-z_][A-Za-z0-9_.:-]{0,79}$/;
 const sensitive=/password|passwd|passphrase|pwd|secret|credential|login|user(name)?|token|key|cert|signature|digest|vin$|imsi|iccid|msisdn|imei|euicc|^eid$|uuid|identifier|subscriber|phone|destination|centrenum|dial|address|url|uri$|host|endpoint|cookie|bearer|auth|pin$|^pin|^puk|^pass$|^psk$|^ki$|^id$|^passcode$|accesscode|pincode|unlockcode|^otp$|mail|payload|latitude|longitude|location|seed|salt|private|^pw$|ssid|^apn$|^ip(v[46])?$/i;
@@ -66,7 +65,7 @@ function parseXML(s){
     if(stack.length||!Object.keys(root).length)invalid();
     return root;
 }
-function sanitize(format,raw,section,routeKey){
+function sanitize(format,raw,section,routeKey,includeTree){
     if(raw===null||raw===undefined||raw==='')return {state:'empty'};
     if(typeof raw==='string'&&(raw.length>65536||Buffer.byteLength(raw)>65536))return {state:'limit'};
     let count=0,hidden=0,kept=0;
@@ -116,13 +115,14 @@ function sanitize(format,raw,section,routeKey){
     const value=clean(tree,section,0);
     if(!kept&&!hidden&&(value==null||value===''||typeof value==='object'&&!Object.keys(value).length))return {state:'empty'};
     const result={state:'received',value,hidden,kept};
+    if(includeTree)result.tree=tree;
     const hints=require('./backend').hints(section,tree);
     if(hints)result.hints=hints;
     if(section==='routing_table')result.metrics=require('./ip-tools').analyze(tree,routeKey);
     return result;
 }
 function esc(s){
-    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    return String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'\ufffd').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 // Uniform field nodes also allow attribute keys, namespaces and repeated values.
 function xml(v){

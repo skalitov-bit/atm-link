@@ -218,7 +218,7 @@ view.timeline.routeCaptures={switches:4,capturedSwitches:3,records:[
 png('route-capture',view);delete view.timeline;
 
 view.page=5;view.profilePage=0;view.note='';
-view.transfer={confirmation:{bytes:28162,zip:true},report:{utc:new Date(now).toISOString(),
+view.transfer={personal:true,confirmation:{bytes:28162,zip:true},report:{utc:new Date(now).toISOString(),
     collection:{scope:'maximum',ok:4,total:7},provisioning:{knownReceived:15},connectivity:{backendDiagnostics:bd}}};
 png('confirm-share',view);
 view.transfer.confirmation={error:'size'};png('confirm-error',view);

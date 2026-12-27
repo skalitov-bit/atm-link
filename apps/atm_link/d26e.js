@@ -87,7 +87,7 @@ class Reader{
         this.signals=signals;this.change=change;
         this.result={state:'idle'};this.job=null;this.last=null;
     }
-    start(){
+    start(personal){
         if(this.job)return false;
         const now=Date.now();
         if(this.last!==null&&now>=this.last&&now-this.last<10000)return false;
@@ -107,6 +107,7 @@ class Reader{
             if(job.tasu&&r.state!=='cancelled'){
                 const row=require('./status-lesen').record(this.key,this.result,job.reply,!!this.record);
                 if(this.record)this.record(row);
+                if(personal)personal.jobs[this.key]=require('./status-lesen').record(this.key,this.result,job.reply,true);
             }
             job.reply=null;
             this.change();
@@ -153,6 +154,11 @@ class Reader{
                     if(job.tasu){
                         const raw=v.udsResponse;
                         job.reply=Buffer.from(raw.data||raw).slice(9);
+                    }
+                    if(personal&&this.key==='e405'&&r.state==='ok'){
+                        const raw=v.udsResponse,b=Buffer.from(raw.data||raw).slice(12);
+                        const end=b.indexOf(0);
+                        personal.publicApn={name:b.toString('latin1',0,end),address:b.toString('latin1',end+1,b.length-1)};
                     }
                     finish(r);
                 }
