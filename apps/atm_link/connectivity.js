@@ -121,18 +121,37 @@ function analyze(v,pair,prov,batch,rows,now){
 }
 module.exports={ipReadings:summary=>(ipReadings.get(summary)||[]).slice(),sourceMatch,decodeAPN,displayName,addresses,routes,analyze};
 
+// Row keys stay in memory only. Do not put even pseudonymous app names in the report.
+const series=new WeakMap();
+function sameSeries(a,b){
+    const x=series.get(a),y=series.get(b);
+    if(a===b||!x||!y)return true; // Older exports only have device totals.
+    if(x.size!==a.bmw.records||y.size!==b.bmw.records||x.size!==y.size)return false;
+    for(const [key,r] of x){
+        const end=y.get(key);
+        if(!end||end.rx<r.rx||end.tx<r.tx)return false;
+    }
+    return true;
+}
+module.exports.sameSeries=sameSeries;
 function counters(reply){
     const rows=Array.isArray(reply)?reply:reply&&reply.transferCounts;
     if(!Array.isArray(rows)||rows.length>100)return {state:'format'};
     const totals={state:rows.length?'ok':'empty'};
+    const names=new Map();
     for(const row of rows){
         const d=row&&row.deviceType;
         const key=d===0||d==='BMW'?'bmw':d===1||d==='CUSTOMER'?'customer':null;
         if(!key||![row.downloadedBytes,row.uploadedBytes].every(x=>Number.isInteger(x)&&x>=0&&x<=4294967295))
             return {state:'format'};
         const x=totals[key]||(totals[key]={records:0,rx:0,tx:0});
+        if(key==='bmw'){
+            const id=typeof row.appName==='string'?row.appName:'';
+            names.set(id,{rx:row.downloadedBytes,tx:row.uploadedBytes});
+        }
         x.records++;x.rx+=row.downloadedBytes;x.tx+=row.uploadedBytes;
     }
+    series.set(totals,names);
     return totals;
 }
 function sample(watch,active,limit){
@@ -142,6 +161,7 @@ function sample(watch,active,limit){
     function done(result){
         if(!valid())return;
         clearTimeout(timer);
+        if(series.has(result))series.set(out,series.get(result));
         Object.assign(out,result,{at:Date.now()});
     }
     const timer=setTimeout(()=>done({state:'timeout'}),limit||2000);
@@ -154,7 +174,7 @@ function traffic(before,after){
     for(const k of ['bmw','customer']){
         const x=before&&before[k],y=after&&after[k];
         if(!x||!y)continue;
-        t[k]=x.records!==y.records||x.rx>y.rx||x.tx>y.tx||after.at<before.at?
+        t[k]=(k==='bmw'&&!sameSeries(before,after))||x.records!==y.records||x.rx>y.rx||x.tx>y.tx||after.at<before.at?
             {state:'notComparable'}:{state:'difference',receivedBytes:y.rx-x.rx,sentBytes:y.tx-x.tx};
     }
     return t;

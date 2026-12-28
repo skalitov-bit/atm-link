@@ -101,7 +101,7 @@ async function watch(iface, instance, handlers, log, opts) {
                 if(!opts.active())return;
                 // Do not pass names, headers, paths or contents to the application.
                 const p=response||(Array.isArray(event)?event[2]:event&&event.responseParameter);
-                if(p)opts.outcome(p.httpResponseCode,p.errorCode);
+                if(p)opts.outcome(p.httpResponseCode,p.errorCode,p.downloadedBytes,p.uploadedBytes);
             }}));
             res.listening=true;
         }

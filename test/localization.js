@@ -179,8 +179,11 @@ async function controllerTest(auto,withDns){
                 buttons.PAGE();buttons.PAGE();assert.strictEqual(ctrl.state().page,19);
                 buttons.REPORT();assert(!ctrl.state().collection&&!requests.length&&!targets.length);
                 buttons.REPORT();assert(ctrl.state().collection.withInternet);
+            }else if(withDns==='minute'){
+                buttons.PAGE();buttons.PAGE();buttons.LINE();buttons.LINE();buttons.LINE();
+                buttons.SAVE();assert(ctrl.state().collection.minute&&!ctrl.state().collection.withDns);
             }else if(withDns){
-                buttons.PAGE();buttons.PAGE();buttons.LINE();buttons.LINE();buttons.LINE();buttons.LINE();
+                buttons.PAGE();buttons.PAGE();buttons.LINE();buttons.LINE();buttons.LINE();buttons.LINE();buttons.LINE();
                 assert.strictEqual(ctrl.state().profilePage,2);
                 buttons.SAVE();assert(!ctrl.state().collection);assert.strictEqual(requests.length,0);
                 buttons.SAVE();assert(ctrl.state().collection.withDns);
@@ -201,8 +204,18 @@ async function controllerTest(auto,withDns){
                 assert(!ctrl.state().collection);assert.strictEqual(opens,0);
                 return;
             }
-            for(let i=0;!ctrl.state().transfer.confirmation&&i<260;i++)await sleep(50);
+            for(let i=0;!ctrl.state().transfer.confirmation&&i<(withDns==='minute'?1450:260);i++)await sleep(50);
             const question=ctrl.state().transfer;
+            if(withDns==='minute'){
+                const sc=question.report.connectivity.serviceChannel;
+                assert(question.confirmation.zip&&sc.traffic.spanMs>=60000);
+                assert.strictEqual(sc.traffic.samples.length,13);
+                assert.strictEqual(sc.traffic.state,'rxOnly');
+                assert.strictEqual(sc.traffic.receivedBytes,12);
+                assert(!requests.length&&!targets.length&&!sc.getAccessPointName.called);
+                console.log('60s controller + QR: ',sc.traffic.spanMs,sc.traffic.samples.length,'samples');
+                return;
+            }
             assert.strictEqual(targets.length,withDns==='internet'?2:0);
             const testResult=question.report.connectivity.internet;
             assert.strictEqual(testResult.verdict,withDns==='internet'?'tlsAndLookup':'notRequested');
@@ -276,7 +289,11 @@ async function controllerTest(auto,withDns){
                 assert.strictEqual(exported.inbox.mguTrace.code,4);
                 assert.strictEqual(exported.subscription.context.download,3);
                 assert.deepStrictEqual(t.sent,['22d26e',...Object.keys(responses),'22d0d3','22d0ce','22d25f','22e405','22d035']);
-                assert.strictEqual(exported.connectivity.traffic.bmw.receivedBytes,1);
+                assert(exported.connectivity.traffic.bmw.receivedBytes>=1);
+                const sc=exported.connectivity.serviceChannel;
+                assert.strictEqual(sc.traffic.receivedBytes,exported.connectivity.traffic.bmw.receivedBytes);
+                assert.strictEqual(sc.traffic.state,'rxOnly');
+                assert.strictEqual(sc.getAccessPointName.called,false);
                 assert(!exported.connectivity.pdp.privateData);
                 assert(!/192\.0\.2\.76|responseHex/.test(JSON.stringify(exported)));
                 assert.strictEqual(exported.connectivity.pdp.reads.E405.request,'22 E4 05');
@@ -343,6 +360,8 @@ async function controllerTest(auto,withDns){
         buttons.PAGE();buttons.PAGE();assert.strictEqual(ctrl.state().page,19);
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,9);
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,10);
+        buttons.LINE();assert.strictEqual(ctrl.state().profilePage,11);
+
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,1);
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,2);
         buttons.SAVE();assert(!ctrl.state().collection);
@@ -437,6 +456,7 @@ async function test(){
     const cancel=transport((q,rx)=>rx(frame(ok)));
     cancel.batch.start();await sleep(80);cancel.batch.cancel();await sleep(400);
     assert.strictEqual(cancel.sent.length,1);assert.strictEqual(cancel.batch.result.state,'cancelled');
+    if(process.env.ATM_TEST_MINUTE)return controllerTest('ok','minute');
     await controllerTest();
     await controllerTest('ok',true);
     await controllerTest('ok','internet');

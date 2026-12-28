@@ -37,7 +37,7 @@ function header(g,m){
     bars(g,30,51,32,5,C.cyan,C.line);
     text(g,'ATM LINK',87,50,189,34,C.white);
     g.fillRect(277,19,2,36,C.line);
-    text(g,m.page===19&&m.profilePage===10?'PDP / APN':['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E','Локализация','Подписка SIM','Регистрация','Входящие SMS','Сети РФ','B7F314','NTRM / REG','ID Provisioning','Сверка SIM','Разделы MGU','STATUS_LESEN','Связь с BMW'][m.page],307,50,305,34,C.white);
+    text(g,m.page===19&&m.profilePage===11?'Служебный APN':m.page===19&&m.profilePage===10?'PDP / APN':['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E','Локализация','Подписка SIM','Регистрация','Входящие SMS','Сети РФ','B7F314','NTRM / REG','ID Provisioning','Сверка SIM','Разделы MGU','STATUS_LESEN','Связь с BMW'][m.page],307,50,305,34,C.white);
     const pos=m.page===5?19:m.page===18?1:m.page===19?2:m.page>5?m.page+1:m.page?m.page+2:0;
     for(let i=0;i<20;i++)g.roundRect(614+13*i,32,10,7,3,i===pos?C.cyan:C.line);
     if(m.page>=6){
@@ -191,8 +191,8 @@ function progress(g,m){
         ['subscription','Настройки подписки SIM'],['mguTrace','Статус трассировки MGU'],
         ['provisioning','MGU  /  53 раздела, режим OTA и доступность сервиса'],['atmProvisioning','ATM2  /  D0D3, D0CE, D25F, E405 и D035']];
     bars(g,30,51,32,5,C.cyan,C.line);
-    text(g,s.withInternet?'Интернет MGU и диагностика ATM2':s.withDns?'Максимальный отчёт':'Полный отчёт',87,50,680,36,C.white);
-    text(g,s.step===steps.length?'Сверка каталога и счётчиков ACM':'Шаг '+(s.step+1)+' из '+steps.length,1550,50,530,32,C.cyan,'right');
+    text(g,s.minute?'Служебный APN и трафик BMW':s.withInternet?'Интернет MGU и диагностика ATM2':s.withDns?'Максимальный отчёт':'Полный отчёт',87,50,680,36,C.white);
+    text(g,s.secondsLeft>0?'Замер ACM   ·   осталось '+s.secondsLeft+' с':s.step===steps.length?'Сверка каталога и счётчиков ACM':'Шаг '+(s.step+1)+' из '+steps.length,1550,50,530,32,C.cyan,'right');
     steps.forEach(([key,title],i)=>{
         const y=77+i*46,active=i===s.step,done=i<s.step,ok=s.results[key]==='ok';
         const color=active?C.cyan:done?(ok?C.good:C.warn):C.muted;
@@ -824,6 +824,7 @@ function statusScreen(g,m){
 }
 
 function connectivityScreen(g,m){
+    if(m.profilePage===11)return serviceScreen(g,m);
     if(m.profilePage===10)return pdpScreen(g,m);
     if(m.profilePage===9)return lastConnectionScreen(g,m);
     if(m.profilePage===8)return internetScreen(g,m);
@@ -912,6 +913,35 @@ function backendPanel(g,x,w,title,tag,items){
         text(g,value==null?'—':String(value),x+w-24,y,w-418,27,value==null?C.muted:color||C.white,'right');
     });
 }
+function serviceScreen(g,m){
+    const s=(m.lastConnectivity||{}).serviceChannel||{},t=s.traffic||{},p=s.getAccessPointName||{},a=s.apn||{};
+    const names={absent:'В каталоге нет',nameSeen:'Есть имя метода',serviceSeen:'Есть имя сервиса',
+        noNameSeen:'Имя не найдено',incomplete:'Проверено частично',unverified:'Не проверено'};
+    const labels={both:'Приём и передача',txOnly:'Только отправка',rxOnly:'Только приём',idle:'Без изменений',
+        networkChanged:'Смена сети',notComparable:'Несопоставимо',partial:'Есть пропуски',missing:'Нет пары замеров'};
+    const colors={both:C.good,txOnly:C.warn,rxOnly:C.warn,idle:C.soft,partial:C.warn,networkChanged:C.warn,notComparable:C.warn};
+    function bytes(n){return !Number.isSafeInteger(n)?null:n>=1048576?(n/1048576).toFixed(2)+' МиБ':n>=10240?(n/1024).toFixed(1)+' КиБ':n+' Б';}
+    const prev=s.previousDeviceTotals||{};
+    backendPanel(g,30,747,'Источник APN',p.catalog&&p.catalog.interfaces?String(p.catalog.interfaces):'ID7',[
+        ['GetAccessPointName',names[p.inspection]],
+        ['APN активной сессии',a.active?'Не подтверждён':null,C.warn],
+        ['Публичный E405',({named:'Имя получено',inactive:'Неактивен',empty:'Пусто'})[a.publicE405]],
+        ['Последний IP · D035',({ipv4:'IPv4',ipv6:'IPv6',empty:'Нет адреса'})[a.lastIp]],
+        ['MGU · тайм-ауты DUMM',s.transfers&&s.transfers.total?s.transfers.timeouts+' из '+s.transfers.total:s.transfers&&s.transfers.state==='subscribed'?'Нет событий':null]]);
+    backendPanel(g,797,773,'Трафик BMW в ACM',t.spanMs?Math.round(t.spanMs/1000)+' с':'MGU',[
+        ['Сравнимых интервалов',t.samples?t.valid+' из '+(t.samples.length-1):null],
+        ['Получено · RX',bytes(t.receivedBytes),t.receivedBytes?C.cyan:C.soft],
+        ['Отправлено · TX',bytes(t.sentBytes),t.sentBytes?C.cyan:C.soft],
+        ['За время сбора',labels[t.state],colors[t.state]],
+        ['С прошлого отчёта',labels[prev.state],colors[prev.state]]]);
+    const msg=s.packetRegistration===3?'Сеть отклонила регистрацию данных':!t.state?'«Снимок» запустит замер на 60 секунд':
+        t.state==='both'?'Счётчики выросли в обе стороны. Ответ сервера BMW не подтверждён.':
+        t.state==='txOnly'?'Отправка выросла, приём остался прежним. Адресат неизвестен.':
+        t.state==='rxOnly'?'Приём вырос, отправка осталась прежней. Источник неизвестен.':
+        t.state==='idle'?'За время замера счётчики BMW не изменились':'Нет непрерывной серии для одной сети';
+    footer(g,m,msg,t.state?'«Снимок» — 60 с. ACM считает байты устройства BMW без привязки к APN. «Линия» — NECEMA.':
+        'Оставьте приложение открытым. По завершении можно скачать отчёт по QR. «Линия» — NECEMA.',C.cyan);
+}
 function pdpScreen(g,m){
     const c=m.lastConnectivity||{},p=c.pdp||{},a=p.atm2||{},u=a.publicApn||{},h=p.mgu||{};
     const dns=h.resolvers||{},cmp=p.comparison||{};
@@ -944,7 +974,7 @@ function pdpScreen(g,m){
         publicUnknown:'Есть адрес D035, данных E405 недостаточно',sameAddress:'Адреса D035 и E405 совпали',
         differentAddresses:'В D035 и E405 разные адреса',lastOnly:'В D035 есть адрес, сравнение пока недоступно'};
     footer(g,m,titles[p.outcome]||'Для чтения нажмите «Снимок» или соберите отчёт со сводки',
-        'IP и DNS на MGU не подтверждают активный PDP модема. «Линия» откроет NECEMA.',C.cyan);
+        '«Линия» откроет служебный APN и минутный замер трафика BMW.',C.cyan);
 }
 function lastConnectionScreen(g,m){
     const c=m.lastConnectivity||{},r=c.lastConnection||{},a=c.publicApn||{};

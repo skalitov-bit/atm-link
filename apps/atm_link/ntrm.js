@@ -22,6 +22,7 @@ class Catalog {
     start(){
         if(this.job||this.state==='matched'||this.state==='different')return;
         this.review=null;
+        this.apnProbe='unverified';
         const job=this.job={};
         this.state='checking';
         const finish=state=>{
@@ -34,19 +35,25 @@ class Catalog {
         job.timer=setTimeout(()=>finish('timeout'),4000);
         try{
             const fs=require('fs'),hash=require('crypto').createHash('sha256');
-            let count=0;
+            let count=0,tail='',getter=false,service=false;
             // Keep only one chunk, and read at most one byte past the largest reviewed catalog.
             const stream=job.stream=fs.createReadStream(file,{highWaterMark:32768,end:cap});
             stream.on('error',()=>finish('unavailable'));
             stream.on('data',part=>{
                 if(this.job!==job)return;
                 count+=part.length;
-                if(count>cap)return finish('different');
+                if(count>cap){this.apnProbe='incomplete';return finish('different');}
+                // Name hints only, including matches split between read buffers.
+                const chunk=tail+part.toString('utf8');
+                getter=getter||/"getAccessPointName"/i.test(chunk);
+                service=service||/"(?:[a-z0-9_.]+\.)?MobileNetworkInformation"/i.test(chunk);
+                tail=chunk.slice(-96);
                 hash.update(part);
             });
             stream.on('end',()=>{
                 if(this.job!==job)return;
                 const actual=hash.digest('hex');
+                this.apnProbe=reviewed[actual]?'absent':getter?'nameSeen':service?'serviceSeen':count?'noNameSeen':'unverified';
                 if(reviewed[actual])this.review={interfaces:reviewed[actual],at:Date.now()};
                 finish(!count?'unavailable':count===size&&actual===digest?'matched':'different');
             });

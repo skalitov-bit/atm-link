@@ -10,7 +10,7 @@ const env={module:{},require:k=>k==='crypto'?require(k):{createReadStream(file,o
 }},setTimeout:cb=>(timer=cb),clearTimeout:()=>{timer=null;}};
 vm.runInNewContext(src,env);
 const {Catalog}=env.module.exports;
-async function check(bytes,state,reviewed){
+async function check(bytes,state,reviewed,apn){
     input=new PassThrough();
     let done;
     const finish=new Promise(resolve=>{done=resolve;});
@@ -19,9 +19,11 @@ async function check(bytes,state,reviewed){
     if(state==='idle')c.cancel();
     else if(state==='timeout')timer();
     else if(bytes===null)input.destroy(Error('PRIVATE'));
+    else if(Array.isArray(bytes)){input.write(bytes[0]);input.end(bytes[1]);}
     else input.end(bytes);
     const watchdog=setTimeout(()=>{throw Error("Catalog did not finish");},3000);
     await finish;clearTimeout(watchdog);
+    if(apn||reviewed)assert.strictEqual(c.apnProbe,apn||'absent');
     const result=c.summary();
     assert.strictEqual(result.catalog.state,state);
     assert.strictEqual(c.review&&c.review.interfaces||undefined,reviewed);
@@ -36,7 +38,10 @@ async function check(bytes,state,reviewed){
     await check(null,'unavailable');
     await check(Buffer.alloc(0),'unavailable');
     await check(Buffer.from('PRIVATE NTRM REG PS 7'),'different');
-    await check(Buffer.alloc(5512512),'different');
+    await check(Buffer.alloc(5512512),'different',undefined,'incomplete');
+    await check(['{"getAccess','PointName":{}}'],'different',undefined,'nameSeen');
+    await check('{"ATM.INFRASTRUCTURE.MobileNetworkInformation":{}}','different',undefined,'serviceSeen');
+    await check('{"WLANAccessPoint":{}}','different',undefined,'noNameSeen');
     await check(Buffer.alloc(4851830),'different');
     await check(null,'idle');await check(null,'timeout');
     const J=require('../apps/atm_link/journal');

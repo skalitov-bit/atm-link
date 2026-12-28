@@ -31,7 +31,7 @@ function status(reply,handle){
     return result;
 }
 const errorNames=['NO_ERROR','TIMEOUT','TRANSFERID_UNKNOWN','CLIENT_ABORT','HTTP_ERROR'];
-function outcome(o,code,err){
+function outcome(o,code,err,rx,tx){
     const c=scalar(code),e=scalar(err);
     const n=typeof e==='string'?errorNames.indexOf(e):e;
     if(!Number.isInteger(c)||!(c===0||c>=100&&c<=599)||!Number.isInteger(n)||!errorNames[n]){
@@ -41,7 +41,11 @@ function outcome(o,code,err){
     o.errors[errorNames[n]]=(o.errors[errorNames[n]]||0)+1;
     if(c)o.classes[Math.floor(c/100)]++;
     if(o.recent.length>=12)o.recent.shift();
-    o.recent.push({at:Date.now(),http:c||null,result:errorNames[n]});
+    const row={at:Date.now(),http:c||null,result:errorNames[n]};
+    const validBytes=v=>Number.isInteger(v)&&v>=0&&v<=4294967295;
+    if(validBytes(rx))row.receivedBytes=rx;
+    if(validBytes(tx))row.sentBytes=tx;
+    o.recent.push(row);
 }
 // One bounded observation per full report. Never start a certificate check or a transfer.
 let next=0;
@@ -77,7 +81,7 @@ function observe(signals,withDns){
             channels.push(ch);ready(ch);
         }).catch(()=>{if(!closed)fail();});
     }
-    open(dumm,'1',{active:()=>!closed,outcome:(code,err)=>{if(!closed)outcome(http,code,err);}},
+    open(dumm,'1',{active:()=>!closed,outcome:(code,err,rx,tx)=>{if(!closed)outcome(http,code,err,rx,tx);}},
         ch=>{http.state=ch.listening?'subscribed':'unavailable';},()=>{http.state='unavailable';});
     timer=setTimeout(()=>finish({state:'timeout'}),5500);
     open(diag,'Inst1',{active},ch=>{

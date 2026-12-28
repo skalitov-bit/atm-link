@@ -1,5 +1,6 @@
 'use strict';
 const B=require('./backend');
+const channel=require('./service-channel');
 const modem=require('./modem');
 const fs=require('fs');
 const path=require('path');
@@ -68,7 +69,7 @@ function start(ctx) {
             return out;
         });
     }
-    function freeze(v,now,collection,traffic,observations,log){
+    function freeze(v,now,collection,traffic,observations,log,s){
         stopShare(!!collection);sample(now);journal.flush(now,true);
         report=J.report(v,saved,journal.rows,now,reader.result,batch.result,probe.result,inbox.summary(),catalog.summary(),atmProv.result);
         report.downloadReadings=batch.observations.slice();
@@ -85,6 +86,7 @@ function start(ctx) {
             report.connectivity.lastConnection=require('./last-connection').summarize(atmProv.result,v,personal);
             report.connectivity.internet=require('./internet').summarize(diag.internetControl,report.connectivity,provision.result,personal.jobs,personal);
             report.connectivity.pdp=require('./pdp').summarize(report.connectivity,v,personal,catalog.review,report.ntrm.catalog);
+            report.connectivity.serviceChannel=channel.summarize(report.connectivity,s.points,catalog.apnProbe,s.minute,s.changed);
             delete diag.internetControl;
             lastConnectivity=report.connectivity;report.statusLesen=require('./status-lesen').safeReport(reader.result,atmProv.result,report.simEvidence);lastProvision=provision.result;report.collection=collection;report.provisioning=provision.result;}
         if(collection){
@@ -111,7 +113,7 @@ function start(ctx) {
         const simEvidence=require('./sim-evidence').analyze(v,results.d26e,results,now);
         const statusLesen=statusApi.summary(results,simEvidence,raw);
         // Keep private frames only in the short-lived local download, never in the UI model.
-        report={app:'ATM Link',version:'1.26.0',utc:new Date(now).toISOString(),
+        report={app:'ATM Link',version:'1.27.0',utc:new Date(now).toISOString(),
             history:[],simEvidence,statusOnly:true,privateData:!!raw,
             matched:statusLesen.network310170.seenIn,
             successful:Object.keys(statusLesen.jobs).filter(k=>statusLesen.jobs[k].JOB_STATUS==='POSITIVE').length};
@@ -127,6 +129,11 @@ function start(ctx) {
         const s=run;
         if(s.withInternet&&s.before&&s.before.state!=='pending'&&!s.control){
             s.control=require('./internet').start(()=>model.view(Date.now(),s.line,health));
+        }
+        if(s.before){
+            const left=s.secondsLeft;
+            channel.tick(s,now,model.view(now,s.line,health),()=>require('./connectivity').sample(subs.ACM1,()=>run===s));
+            if(left!==s.secondsLeft)dirty=true;
         }
         if(busy())return;
         if(!s.step){
@@ -155,6 +162,7 @@ function start(ctx) {
         }
         if(s.step===keys.length){
             if(catalog.job||s.observer.pending()||s.before.state==='pending'||(s.control&&s.control.pending()))return;
+            if(s.secondsLeft>0||s.points.some(p=>p.state==='pending'))return;
             if(!s.after)s.after=require('./connectivity').sample(subs.ACM1,()=>run===s);
             if(s.after.state==='pending')return;
             if(timeline.capture.job){
@@ -169,7 +177,7 @@ function start(ctx) {
             if(s.control)observation.internetControl=s.control.close();
             run=null;page=5;profilePage=0;dirty=true;
             freeze(v,now,{mode:'automatic',scope:s.withDns?'maximum':'standard',dnsRequested:s.withDns,startedAt:s.start,finishedAt:now,line:s.line,
-                state:ok===keys.length?'ok':'partial',ok,total:keys.length,steps:s.results},require('./connectivity').traffic(s.before,s.after),observation,s.log);
+                state:ok===keys.length?'ok':'partial',ok,total:keys.length,steps:s.results},require('./connectivity').traffic(s.before,s.after),observation,s.log,s);
             return;
         }
         const c=checks[s.step-1];
@@ -268,7 +276,7 @@ function start(ctx) {
         }
         if(page===19&&k==='LINE'){
             // Keep stable subpage IDs. D035 follows the BMW connection summary.
-            const order=[0,9,10,1,2,3,4,5,6,7,8];
+            const order=[0,9,10,11,1,2,3,4,5,6,7,8];
             profilePage=order[(order.indexOf(profilePage)+1)%order.length];
             refresh();render(true);return;
         }
@@ -288,11 +296,12 @@ function start(ctx) {
                 show('Ещё раз «Снимок» для трёх проверок www.bmw.com по IPv4 и IPv6');
                 render(true);return;
             }
+            const minute=page===19&&profilePage===11&&k==='SAVE';
             staged=null;stopShare();lastConnectivity=null;lastProvision=null;page=0;profilePage=0;
             checks.forEach(c=>c.reset());
             catalog.start();
             personal=new (require('./personal').Personal)();
-            run={withInternet,withDns,start:now,step:0,results:{}};
+            run={withInternet,withDns,minute,points:[],start:now,step:0,results:{}};
             refresh();render(true);return;
         }
         if(page===16&&k==='SAVE'){

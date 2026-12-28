@@ -231,6 +231,12 @@ view.lastConnectivity.internet.resolverCounts={state:'read',ipv4:1,ipv6:0};
 view.lastConnectivity.at=now;
 view.lastConnectivity.pdp=require('../apps/atm_link/pdp').summarize(view.lastConnectivity,{}, {},{interfaces:689,at:now},{});
 png('pdp-apn',view);
+view.profilePage=11;png('service-empty',view);
+view.lastConnectivity.serviceChannel={transfers:{total:2,timeouts:2},home:'250002',plmn:'25002',packetRegistration:1,atmSessionTraffic:'unverified',
+    getAccessPointName:{inspection:'absent',catalog:{interfaces:689}},apn:{active:'unverified',publicE405:'inactive',lastIp:'ipv6'},
+    traffic:{spanMs:60200,state:'txOnly',receivedBytes:0,sentBytes:1280,valid:12,samples:Array(13)},
+    previousDeviceTotals:{state:'both'}};
+png('service-channel',view);
 
 view.page=5;view.profilePage=0;view.note='';
 view.transfer={personal:true,confirmation:{bytes:28162,zip:true},report:{utc:new Date(now).toISOString(),

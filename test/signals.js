@@ -73,10 +73,10 @@ async function run(){
     const received=[];
     const d=await mod.exports.watch('de.bmw.infotainment.telematic.dumm.DUMM','1',{},null,{active:()=>active,outcome:(...args)=>received.push(args)});
     assert(d.listening);
-    events.transferFinished({responseParameter:{httpResponseCode:503,errorCode:4,header:'private'}});
+    events.transferFinished({responseParameter:{httpResponseCode:503,errorCode:4,downloadedBytes:120,uploadedBytes:77,header:'private'}});
     events.transferFinished('private','private',{httpResponseCode:200,errorCode:0});
     active=false;events.transferFinished([0,0,{httpResponseCode:201,errorCode:0}]);
-    assert.deepStrictEqual(received,[[503,4],[200,0]]);
+    assert.deepStrictEqual(received,[[503,4,120,77],[200,0,undefined,undefined]]);
     online=true;
     const settingsChannel=await mod.exports.provisioningChannel(()=>{},()=>true);
     let scalarCalls=0;
