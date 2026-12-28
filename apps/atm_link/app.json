@@ -1,10 +1,10 @@
 {
   "id": "atm_link",
-  "version": "1.27.0",
+  "version": "1.29.0",
   "title": "ATM Link",
   "loggingId": "ATML",
   "vendor": "custom",
-  "description": "Служебный APN и трафик BMW. Проверка каталога MGU, минутный замер приёма и отправки, отчёт по QR.",
+  "description": "Журнал запросов OTA для ATM2 и MGU. Интерфейс сети показывается только при прямом подтверждении. Сверка ID и отчёт по QR.",
   "mguHmi": [
     "ID7"
   ],
@@ -46,7 +46,8 @@
       "_methods": [
         "getValueJSON",
         "setFilterForProvisioningData",
-        "getValue"
+        "getValue",
+        "updateProvisioning"
       ],
       "provisioningDataState": "rs",
       "provisioningUpdateState": "rs",
@@ -89,7 +90,8 @@
     },
     "de.bmw.infotainment.telematic.ecall.ProvisioningTelematicECU": {
       "_instances": "1",
-      "_optional": "ProvisioningTelematicECU availability"
+      "_optional": "Telematics OTA request and availability",
+      "_methods": ["updateProvisioning"]
     },
     "de.bmw.infotainment.telematic.acm.ACM": {
       "_instances": "1",

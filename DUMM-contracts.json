@@ -1,0 +1,246 @@
+[
+  {
+    "sha256": "25d91c40bfa6eae0f415caf5b4be2d3a8099db19f1ff927b2b0317dc1a166887",
+    "interfaces": 591,
+    "ATM2": {
+      "serviceId": 45212,
+      "methodId": 1,
+      "inputs": [
+        "cause"
+      ],
+      "outputs": []
+    },
+    "MGU": {
+      "serviceId": 45152,
+      "methodId": 11,
+      "inputs": [
+        "cause"
+      ],
+      "outputs": []
+    },
+    "DUMM": {
+      "serviceId": 45155,
+      "request": [
+        "appName",
+        "url",
+        "httpMethod",
+        "httpHeader",
+        "options",
+        "b2vMode",
+        "urlParam"
+      ],
+      "options": [
+        "COMPRESS_BODY_TYPE",
+        "DESCRIPTION_SID",
+        "PROXY_URL",
+        "REQUEST_BODY_CONTENT",
+        "REQUEST_BODY_FILE_PATH",
+        "RESPONSE_FILE_PATH",
+        "TRANSFER_FINISHED_TIMEOUT",
+        "TRANSFER_STATUS_UPDATE_TIMEOUT"
+      ],
+      "response": [
+        "httpResponseCode",
+        "responseHeader",
+        "responseContentType",
+        "uploadedBytes",
+        "downloadedBytes",
+        "errorCode"
+      ],
+      "events": {
+        "transferFinished": [
+          "transferId",
+          "appName",
+          "responseParameter",
+          "responseFilePath"
+        ],
+        "transferStatus": [
+          "transferId",
+          "appName",
+          "processedBytesDownload",
+          "totalBytesDownload",
+          "processedBytesUpload",
+          "totalBytesUpload",
+          "transferState"
+        ]
+      },
+      "outputs": {
+        "sendHTTPRequest": [
+          "responseParameter",
+          "responseBody"
+        ],
+        "startHTTPTransfer": [
+          "transferId"
+        ]
+      }
+    }
+  },
+  {
+    "sha256": "645b929b273197df927dd45d958e82c823a3f1f843f71587baaba03c205c74e4",
+    "interfaces": 689,
+    "ATM2": {
+      "serviceId": 45212,
+      "methodId": 1,
+      "inputs": [
+        "cause"
+      ],
+      "outputs": []
+    },
+    "MGU": {
+      "serviceId": 45152,
+      "methodId": 11,
+      "inputs": [
+        "cause"
+      ],
+      "outputs": []
+    },
+    "DUMM": {
+      "serviceId": 45155,
+      "request": [
+        "appName",
+        "url",
+        "httpMethod",
+        "httpHeader",
+        "options",
+        "b2vMode",
+        "urlParam"
+      ],
+      "options": [
+        "COMPRESS_BODY_TYPE",
+        "DESCRIPTION_SID",
+        "FOLLOW_REDIRECT",
+        "PROXY_URL",
+        "REQUEST_BODY_CONTENT",
+        "REQUEST_BODY_FILE_PATH",
+        "RESERVED_10",
+        "RESERVED_11",
+        "RESERVED_12",
+        "RESERVED_13",
+        "RESERVED_14",
+        "RESERVED_15",
+        "RESPONSE_FILE_PATH",
+        "RESUME_UPLOAD",
+        "TRANSFER_FINISHED_TIMEOUT",
+        "TRANSFER_STATUS_UPDATE_TIMEOUT"
+      ],
+      "response": [
+        "httpResponseCode",
+        "responseHeader",
+        "responseContentType",
+        "uploadedBytes",
+        "downloadedBytes",
+        "errorCode"
+      ],
+      "events": {
+        "transferFinished": [
+          "transferId",
+          "appName",
+          "responseParameter",
+          "responseFilePath"
+        ],
+        "transferStatus": [
+          "transferId",
+          "appName",
+          "processedBytesDownload",
+          "totalBytesDownload",
+          "processedBytesUpload",
+          "totalBytesUpload",
+          "transferState"
+        ]
+      },
+      "outputs": {
+        "sendHTTPRequest": [
+          "responseParameter",
+          "responseBody"
+        ],
+        "startHTTPTransfer": [
+          "transferId"
+        ]
+      }
+    }
+  },
+  {
+    "sha256": "a892d3143d75477fe573718beec33e837f7ac6a64a900dbb122ce20660ab2f61",
+    "interfaces": 728,
+    "ATM2": {
+      "serviceId": 45212,
+      "methodId": 1,
+      "inputs": [
+        "cause"
+      ],
+      "outputs": []
+    },
+    "MGU": {
+      "serviceId": 45152,
+      "methodId": 11,
+      "inputs": [
+        "cause"
+      ],
+      "outputs": []
+    },
+    "DUMM": {
+      "serviceId": 45155,
+      "request": [
+        "appName",
+        "url",
+        "httpMethod",
+        "httpHeader",
+        "options",
+        "b2vMode",
+        "urlParam"
+      ],
+      "options": [
+        "COMPRESS_BODY_TYPE",
+        "DESCRIPTION_SID",
+        "FOLLOW_REDIRECT",
+        "PROXY_URL",
+        "REQUEST_BODY_CONTENT",
+        "REQUEST_BODY_FILE_PATH",
+        "RESERVED_10",
+        "RESERVED_11",
+        "RESERVED_12",
+        "RESERVED_13",
+        "RESERVED_14",
+        "RESERVED_15",
+        "RESPONSE_FILE_PATH",
+        "RESUME_UPLOAD",
+        "TRANSFER_FINISHED_TIMEOUT",
+        "TRANSFER_STATUS_UPDATE_TIMEOUT"
+      ],
+      "response": [
+        "httpResponseCode",
+        "responseHeader",
+        "responseContentType",
+        "uploadedBytes",
+        "downloadedBytes",
+        "errorCode"
+      ],
+      "events": {
+        "transferFinished": [
+          "transferId",
+          "appName",
+          "responseParameter",
+          "responseFilePath"
+        ],
+        "transferStatus": [
+          "transferId",
+          "appName",
+          "processedBytesDownload",
+          "totalBytesDownload",
+          "processedBytesUpload",
+          "totalBytesUpload",
+          "transferState"
+        ]
+      },
+      "outputs": {
+        "sendHTTPRequest": [
+          "responseParameter",
+          "responseBody"
+        ],
+        "startHTTPTransfer": [
+          "transferId"
+        ]
+      }
+    }
+  }
+]

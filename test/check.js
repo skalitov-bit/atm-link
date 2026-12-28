@@ -20,7 +20,7 @@ function unit() {
         const p=manifest.proxies[a.iface];
         check(p);
         for(const f of a.fields)eq(p.attributes[f],'rs');
-        eq(p.methods||[],a.name==='ACM'?['getTransferCount']:a.name==='Provisioning'?['getValueJSON','setFilterForProvisioningData','getValue']:[]);
+        eq(p.methods||[],a.name==='ACM'?['getTransferCount']:a.name==='Provisioning'?['getValueJSON','setFilterForProvisioningData','getValue','updateProvisioning']:[]);
     }
     eq(Object.keys(spec.signals).length,14);
     eq(manifest.proxies['de.bmw.infotainment.telematic.certificatemanager.CertificateManager'],{instances:'1',attributes:{allCertificates:'r'}});
@@ -80,7 +80,7 @@ async function live(){
     hu.feed(m.services.RemoteServices.iface,'lscSwitch',1);
     await click('SAVE');const first=ctrl.readSaved(savePath);
     eq(first.line,2);eq(first.data,0);eq(first.operator,'Demo');eq(first.send,1);eq(first.profile,3);
-    await click('PAGE');await click('PAGE');await click('PAGE');await click('PAGE');
+    for(let i=0;i<6;i++)await click('PAGE');
     await click('PAGE');
     const history=path.join(area,'atm-link-history.json');
     await click('PAGE');await click('PAGE');

@@ -37,9 +37,19 @@ function header(g,m){
     bars(g,30,51,32,5,C.cyan,C.line);
     text(g,'ATM LINK',87,50,189,34,C.white);
     g.fillRect(277,19,2,36,C.line);
-    text(g,m.page===19&&m.profilePage===11?'Служебный APN':m.page===19&&m.profilePage===10?'PDP / APN':['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E','Локализация','Подписка SIM','Регистрация','Входящие SMS','Сети РФ','B7F314','NTRM / REG','ID Provisioning','Сверка SIM','Разделы MGU','STATUS_LESEN','Связь с BMW'][m.page],307,50,305,34,C.white);
-    const pos=m.page===5?19:m.page===18?1:m.page===19?2:m.page>5?m.page+1:m.page?m.page+2:0;
-    for(let i=0;i<20;i++)g.roundRect(614+13*i,32,10,7,3,i===pos?C.cyan:C.line);
+    text(g,m.page===19&&m.profilePage===11?'Служебный APN':m.page===19&&m.profilePage===10?'PDP / APN':['Сводка','Сравнение','Источники','Диагностика','Журнал','Экспорт QR','eSIM','ATM2  /  D26E','Локализация','Подписка SIM','Регистрация','Входящие SMS','Сети РФ','B7F314','NTRM / REG','ID Provisioning','Сверка SIM','Разделы MGU','STATUS_LESEN','Связь с BMW','Обновление OTA','Запросы OTA'][m.page],307,50,305,34,C.white);
+    const pos=m.page===5?21:m.page===18?1:m.page===19?2:m.page===20?3:m.page===21?4:m.page>5?m.page+3:m.page?m.page+4:0;
+    for(let i=0;i<22;i++)g.roundRect(614+11*i,32,9,7,3,i===pos?C.cyan:C.line);
+    if(m.page===21){
+        text(g,'Только чтение',1130,47,251,26,C.cyan,'right');
+        text(g,'Вызовов за сеанс   '+(m.otaHistory.requests.length+m.otaHistory.omitted),1560,47,392,27,C.soft,'right');
+        return;
+    }
+    if(m.page===20){
+        text(g,'На стоянке',1130,47,256,26,C.warn,'right');
+        text(g,'Provisioning   /   '+m.ota.target,1560,47,380,28,C.cyan,'right');
+        return;
+    }
     if(m.page>=6){
         text(g,'Только чтение',1120,47,319,28,C.cyan,'right');
         text(g,m.page===19?'ATM2   /   MGU':m.page===18?'ATM2   /   UDS 22':m.page===17?'Provisioning   /   ID7':m.page===16?(m.frozenSim?'Отчёт':'Сейчас')+'   /   Линия '+(m.frozenSim||v).line:m.page===15?'ATM2   /   MGU':m.page===14?'MGU   /   ATM2':m.page===13?'ATM2   /   Память событий':m.page===12?'Линия '+v.line+'   /   MCC 250':m.page===11?'ATM2   /   SMS':m.page===10?'Линия '+v.line+'   /   ATM2':m.page===9?'MGU   /   Provisioning':m.page===8?'ATM2   /   SIM':m.page===7?'Диагностика SIM':'Профили и модем',1560,47,403,28,C.soft,'right');
@@ -139,7 +149,7 @@ function draw(g,m){
     g.clear(C.base);
     if(m.collection){progress(g,m);return;}
     header(g,m);
-    [summary,compare,sources,details,journal,exportQR,esim,atmProfiles,localization,subscription,registration,incoming,networks,simFault,registrationTrace,atmComparison,simCheck,provisioningScreen,statusScreen,connectivityScreen][m.page](g,m);
+    [summary,compare,sources,details,journal,exportQR,esim,atmProfiles,localization,subscription,registration,incoming,networks,simFault,registrationTrace,atmComparison,simCheck,provisioningScreen,statusScreen,connectivityScreen,otaScreen,otaHistory][m.page](g,m);
 }
 module.exports={draw,bars,faultPages};
 
@@ -694,6 +704,89 @@ function simFault(g,m){
         'Отсутствие записи по фильтру не подтверждает успешную регистрацию SIM.',hit?C.warn:C.cyan);
 }
 
+function otaScreen(g,m){
+    const o=m.ota,r=o.result,p=r.phase,b=r.before||{},a=r.after||{},atm=o.target==='ATM2';
+    const target=atm?'ATM2':'MGU',live=m.v,asking=p==='confirm';
+    const status={idle:'Ожидание',checking:'Проверка…',confirm:'Подтвердите',sending:'Проверка допуска…',
+        monitor:'Наблюдение',verifying:'Сверка ID…',blocked:'Нет запуска',finished:'Завершено'};
+    const why={unavailable:'Сервис '+target+' не обнаружен или вызов недоступен',disabled:'MGU пока не разрешает запуск обновления',
+        noStatus:'Нет достоверного статуса для проверки',active:'Уже идёт обновление или запись',noId:'Не получен исходный ID блока ATM2',
+        testMode:'MGU сообщает о тестовом режиме OTA',storage:'Не удалось сохранить время запроса',
+        expired:'Время подтверждения истекло',cancelled:'Запрос отменён',stillActive:'MGU всё ещё обновляется. Повторный запуск не нужен',
+        timeout:'Время проверки истекло',cooldown:'После запроса нужно подождать',
+        observationStopped:'Наблюдение прекращено. Запрос мог быть принят'};
+    function field(x,i,k,v,c){
+        const y=192+i*55;
+        text(g,k,x+25,y,258,26,C.soft);
+        text(g,v||'—',x+736,y,460,28,c||C.white,'right');
+    }
+    const change=k=>({same:'Без изменения',changed:'ID изменился',unknown:'Нет сравнения'})[k]||'—';
+    const badge=k=>k==='changed'?C.cyan:C.white;
+    outline(g,30,760,'Цель запроса',target);
+    field(30,0,'Сервис',atm?'ProvisioningTelematicECU':'Provisioning',C.cyan);
+    field(30,1,'Запуск в MGU',M.label(live,'startable'),live.startable===1?C.good:C.warn);
+    field(30,2,'SMCC блока',b.smcc==='250'?'250 · ограничение ISTA по кабелю':b.smcc,b.smcc==='250'?C.warn:C.white);
+    field(30,3,'Запрос OTA',r.rpc==='returned'?'Вызов завершён':r.rpc==='unknown'?'Ответ неизвестен':
+        r.rpc==='calling'?'Вызов отправлен':status[p],asking||p==='blocked'?C.warn:C.white);
+    outline(g,810,760,'Проверка результата','ID7');
+    field(810,0,'Состояние MGU',M.label(live,'update'),live.update===3?C.bad:C.white);
+    field(810,1,'ID блока ATM2',r.atmChange?change(r.atmChange):b.atm,badge(r.atmChange));
+    field(810,2,'ID сервиса MGU',r.mguChange?change(r.mguChange):b.mgu,badge(r.mguChange));
+    field(810,3,'Запись D0D3',({idle:'Ожидание',active:'Идёт запись',failed:'Ошибка',success:'Успешно'})[a.write||b.write]);
+    let title='Выбрано обновление через '+target,sub='«Линия» меняет цель. «Снимок» проверит условия без отправки запроса.',color=C.cyan;
+    if(p==='checking'||p==='sending'||p==='verifying'){
+        title=status[p];sub='«Экран» завершит наблюдение. Отправленный запрос отменить нельзя.';
+    }else if(asking){
+        title='Запросить обновление через '+target+'?  ·  '+o.seconds+' с';color=C.warn;
+        sub='BMW может изменить настройки сервисов. Для запуска снова нажмите «Снимок». «Экран» отменит запрос.';
+    }else if(p==='monitor'){
+        title='Ожидаем сведения об обновлении  ·  '+o.seconds+' с';
+        sub='Статус MGU не подтверждает установку в ATM2. «Экран» остановит только наблюдение.';
+    }else if(p==='finished'||p==='blocked'){
+        title=why[r.reason]||(r.atmChange==='changed'?'ID Provisioning ATM2 изменился':
+            r.atmChange==='same'?'ID ATM2 остался прежним':'Изменение ID ATM2 не подтверждено');
+        color=r.atmChange==='changed'?C.cyan:C.warn;
+        sub=r.sentAt?(r.terminal===3?'MGU сообщил об ошибке. ':r.terminal===4?'MGU сообщил об успехе. ':'')+
+            '«Экран» откроет журнал запросов. «Отчёт» сохранит результат.':
+            'Команда не отправлена. «Линия» меняет цель. «Снимок» повторит проверку.';
+    }
+    if(o.cooldown&&!m.note&&p!=='monitor'&&p!=='verifying')sub='До следующего запроса '+o.cooldown+' с. «Экран» откроет журнал. «Отчёт» сохранит результат.';
+    footer(g,m,title,sub,color);
+}
+function otaHistory(g,m){
+    const h=m.otaHistory,all=h.requests,pages=Math.max(1,Math.ceil(all.length/4));
+    const page=(m.profilePage||0)%pages;
+    const rows=all.slice().reverse().slice(4*page,4*page+4);
+    const x=[55,151,407,640,956,1325],w=[90,245,225,310,358,223];
+    const headings=['№','Время UTC','Цель','Ответ сервиса','Интерфейс сети','ID блока ATM2'];
+    g.roundRect(30,80,1540,306,18,C.panel);
+    headings.forEach((v,i)=>text(g,v,x[i],124,w[i],26,C.cyan));
+    g.fillRect(55,143,1490,2,C.line);
+    rows.forEach((r,i)=>{
+        const net=r.interface,top=148+i*58;
+        if(i%2===0)g.fillRect(33,top,1534,56,C.stripe);
+        const t=new Date(r.at).toISOString();
+        const fields=[r.number,t.slice(8,10)+'.'+t.slice(5,7)+'  '+t.slice(11,19),r.target,
+            ({calling:'Ожидание',unknown:'Неизвестен',returned:'Получен'})[r.rpc]||'—',
+            net.confirmed?net.name:'Не подтверждён',
+            ({same:'Прежний',changed:'Изменился'})[r.atmChange]||'—'];
+        fields.forEach((v,k)=>text(g,v,x[k],top+39,w[k],28,k===4?(net.confirmed?C.good:C.muted):
+            k===3&&r.rpc==='unknown'?C.warn:k===2?C.cyan:C.white));
+    });
+    const check=m.ota.result;
+    if(!rows.length){
+        text(g,'Команды обновления ещё не отправлялись',800,244,1410,35,C.white,'center');
+        text(g,check.phase==='blocked'?'Предыдущая проверка завершилась до отправки команды.':
+            'Здесь появятся только вызовы из ATM Link после вашего подтверждения.',800,302,1410,28,C.soft,'center');
+    }
+    const reviewed=h.catalog.state==='reviewed',mixed=rows.some(r=>r.interface.reason==='contractMismatch');
+    const title=mixed?'Ответ сервиса не совпал с описанием. Интерфейс не подтверждён':
+        reviewed?'В этой версии ID7 ответ OTA не содержит имени интерфейса':
+        rows.some(r=>r.interface.confirmed)?'Источник имени сети — прямой ответ на вызов OTA':
+        'Для определения сети нужен прямой ответ сервиса OTA';
+    const line=pages>1?'«Линия» · страница '+(page+1)+' из '+pages+'. ':'';
+    footer(g,m,title,line+'Ответ сервиса не подтверждает загрузку. «Отчёт» добавит журнал в ZIP.',mixed?C.warn:C.cyan);
+}
 function atmComparison(g,m){
     const r=m.atmProvisioning||{state:'idle'},a=r.d0ce||{},s=r.d0d3||{},h=r.mgu||{};
     const status={idle:'Не запускалась',active:'Идёт запись',success:'Успешно',failed:'Ошибка',undefined:'Нет статуса'};

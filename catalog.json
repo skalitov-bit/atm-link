@@ -5,8 +5,8 @@
       "id": "atm_link",
       "kind": "app",
       "title": "ATM Link",
-      "version": "1.27.0",
-      "description": "Service APN availability and BMW traffic intervals. Optional 60-second observation and QR export.",
+      "version": "1.29.0",
+      "description": "Request a Provisioning update for ATM2 or MGU, compare ATM2 IDs and export the OTA history via QR. Network interfaces require direct confirmation.",
       "mguHmi": [
         "ID7"
       ],
@@ -14,17 +14,17 @@
       "icon": "atm_link.png",
       "iconSha256": "c35a3df0c62fa119dad0e0e3eb9a488e965f437854f905db001e5ddd00c4c5bd",
       "artifact": {
-        "name": "atm_link@1.27.0.tgz",
-        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.27.0/atm_link%401.27.0.tgz",
-        "size": 1129023,
-        "sha256": "9da507293b4f53d89439ba3c6a8b67fc3950826142391c6d13b6e70f49e730c5"
+        "name": "atm_link@1.29.0.tgz",
+        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.29.0/atm_link%401.29.0.tgz",
+        "size": 1136782,
+        "sha256": "7af634f8f3133a7a3f2a13eb2363ddf1036d2461443fd2677e8921b4b059a0b1"
       },
       "author": "skalitov-bit",
-      "highest": "1.27.0",
+      "highest": "1.29.0",
       "texts": {
         "ru": {
           "title": "ATM Link",
-          "description": "Служебный APN и трафик BMW. Проверка каталога MGU, минутный замер приёма и отправки, отчёт по QR."
+          "description": "Журнал запросов OTA для ATM2 и MGU. Интерфейс сети показывается только при прямом подтверждении. Сверка ID и отчёт по QR."
         }
       },
       "requires": {
@@ -54,7 +54,7 @@
       },
       "artifact": {
         "name": "atm-link-report@1.0.1.tgz",
-        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.27.0/atm-link-report%401.0.1.tgz",
+        "url": "https://github.com/skalitov-bit/atm-link/releases/download/v1.29.0/atm-link-report%401.0.1.tgz",
         "size": 3319,
         "sha256": "54cf62582685c29fd89ca5d3662b5f568e66d1110332d0a62e42fca300e91d50"
       }

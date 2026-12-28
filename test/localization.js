@@ -372,6 +372,11 @@ async function controllerTest(auto,withDns){
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,7);
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,8);
         buttons.LINE();assert.strictEqual(ctrl.state().profilePage,0);
+        buttons.PAGE();assert.strictEqual(ctrl.state().page,20);
+        buttons.LINE();assert.strictEqual(ctrl.state().ota.target,'MGU');
+        buttons.LINE();assert.strictEqual(ctrl.state().ota.target,'ATM2');
+        buttons.PAGE();assert.strictEqual(ctrl.state().page,21);
+        assert.strictEqual(ctrl.state().otaHistory.requests.length,0);
         for(let i=0;i<6;i++)buttons.PAGE();
         assert.strictEqual(ctrl.state().page,7);assert.strictEqual(t.sent.length,0);
         buttons.SAVE();

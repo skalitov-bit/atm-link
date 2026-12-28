@@ -35,6 +35,8 @@ function start(ctx) {
     const probe=new (require('./subscription').Probe)(()=>{dirty=true;});
     const provision=new (require('./provisioning').Collector)(ctx.signals,()=>{dirty=true;},null,()=>timeline.key,()=>model.view(Date.now(),1));
     const atmProv=new (require('./atm-provisioning').Pair)(ctx.signals,()=>{dirty=true;});
+    const ota=new (require('./ota').Ota)(ctx.signals,()=>subs.Provisioning1,()=>{dirty=true;},
+        path.join(ctx.dataDir,'atm-link-ota-time.txt'),null,catalog);
     let staged=null,asking=false,personal=null;
     let lastConnectivity=null,lastProvision=null,frozenSim=null,report=null,qr=null,qrValue='',lastStatus='',lastCount=0;
     let routeReader=null;
@@ -72,6 +74,7 @@ function start(ctx) {
     function freeze(v,now,collection,traffic,observations,log,s){
         stopShare(!!collection);sample(now);journal.flush(now,true);
         report=J.report(v,saved,journal.rows,now,reader.result,batch.result,probe.result,inbox.summary(),catalog.summary(),atmProv.result);
+        if(ota.lastRequest||ota.lastCheck)report.provisioningUpdate=ota.report();
         report.downloadReadings=batch.observations.slice();
         if(atmProv.result.comparison)report.atmProvisioning=atmProv.result;
         if(collection)report.connectivity=require('./connectivity').analyze(v,atmProv.result,provision.result,batch.result,journal.rows,now);
@@ -113,7 +116,7 @@ function start(ctx) {
         const simEvidence=require('./sim-evidence').analyze(v,results.d26e,results,now);
         const statusLesen=statusApi.summary(results,simEvidence,raw);
         // Keep private frames only in the short-lived local download, never in the UI model.
-        report={app:'ATM Link',version:'1.27.0',utc:new Date(now).toISOString(),
+        report={app:'ATM Link',version:'1.29.0',utc:new Date(now).toISOString(),
             history:[],simEvidence,statusOnly:true,privateData:!!raw,
             matched:statusLesen.network310170.seenIn,
             successful:Object.keys(statusLesen.jobs).filter(k=>statusLesen.jobs[k].JOB_STATUS==='POSITIVE').length};
@@ -122,7 +125,7 @@ function start(ctx) {
     });
     const checks=[reader,batch,probe,inbox,provision,atmProv],keys=['network','d26e','localization','subscription','mguTrace','provisioning','atmProvisioning'];
     let run=null;
-    function busy(){return !!statusReads.job||checks.some(c=>c.job||c.running);}
+    function busy(){return !!ota.job||!!statusReads.job||checks.some(c=>c.job||c.running);}
     function advance(now){
         if(!run)return;
         if(provision.job&&run.received!==provision.result.received){run.received=provision.result.received;dirty=true;}
@@ -202,7 +205,9 @@ function start(ctx) {
             }
         }
         return {now,frozenSim,prepared:!!staged&&(!staged.full.error||!staged.safe.error),lastProvision,lastConnectivity,timeline:page===19?timeline.summary():null,statusReads:statusReads.status,v:model.view(now,run&&run.line||chosen,health),collection:run,atmProvisioning:atmProv.result,page:page,profilePage:profilePage,d26e:reader.result,localization:batch.result,subscription:probe.result,inbox:inbox.summary(),ntrm:catalog.summary(),rows:journal.rows,failed:journal.failed,
-            transfer:{personal:!!(staged&&staged.report===report&&staged.payload===staged.full),qr:share.url?qr:null,report:report,status:share.status,
+               ota:ota.view(now),
+               otaHistory:page===21?ota.history.report():null,
+               transfer:{personal:!!(staged&&staged.report===report&&staged.payload===staged.full),qr:share.url?qr:null,report:report,status:share.status,
                confirmation:asking?{zip:!!staged.payload.archive,bytes:staged.payload.bytes,error:staged.payload.error}:null,downloads:share.downloads,
                left:Math.max(0,Math.ceil((share.expires-now)/1000))},saved:saved,chosen:chosen,health:health,note:now<noteUntil?note:''};
     }
@@ -211,6 +216,7 @@ function start(ctx) {
         const now=Date.now();
         sample(now);journal.flush(now,false);timeline.flush(now,false);
         if(run)advance(now);
+        if(page===20&&ota.job){ota.tick(now);dirty=true;}
         if(page===5){
             if(lastStatus!==share.status||lastCount!==share.downloads)dirty=true;
             lastStatus=share.status;lastCount=share.downloads;
@@ -248,6 +254,42 @@ function start(ctx) {
         }
         if(page===0&&staged&&k==='QR'){
             askToShare();render(true);return;
+        }
+        if(page===20){
+            if(k==='PAGE'){
+                ota.leave();page=21;profilePage=0;catalog.start();render(true);return;
+            }
+            if(k==='LINE'){ota.select();render(true);return;}
+            if(k==='SAVE'){
+                if(ota.result.phase==='confirm'){
+                    staged=null;lastProvision=null;lastConnectivity=null;
+                    ota.confirm();
+                }else if(!busy()){
+                    staged=null;catalog.start();refresh();ota.prepare();
+                }
+                render(true);return;
+            }
+            if(ota.job||k==='REMOVE'){
+                if(ota.result.phase==='confirm')ota.leave();
+                render(true);return;
+            }
+        }
+        if(page===21){
+            if(k==='PAGE'){page=1;profilePage=0;render(true);return;}
+            if(k==='LINE'){
+                profilePage=(profilePage+1)%Math.max(1,Math.ceil(ota.history.rows.length/4));
+                render(true);return;
+            }
+            if(k==='SAVE'){show('Только просмотр. Для запуска откройте «Обновление OTA»');render(true);return;}
+            if(k==='REMOVE'){
+                if(!ota.lastRequest&&!ota.lastCheck)show('Журнал OTA пуст');
+                else if(!confirm){pending=k;deadline=now+5500;show('Ещё раз «Удалить» для очистки журнала OTA');}
+                else{
+                    ota.history.clear();ota.lastCheck=null;ota.lastRequest=null;ota.result={phase:'idle'};
+                    profilePage=0;staged=null;show('Журнал OTA очищен');
+                }
+                render(true);return;
+            }
         }
         if(page===18){
             if(statusReads.job){
@@ -373,7 +415,7 @@ function start(ctx) {
         }
         if(k==='PAGE'){
             if(page===5){stopShare();page=0;}
-            else {if(page===7)reader.cancel();if(page===8||page===10||page===12||page===13)batch.cancel();if(page===9)probe.cancel();if(page===11||page===14)inbox.cancel();if(page===15)atmProv.cancel();page=page===0?18:page===18?19:page===19?1:page===4?6:page===17?0:page+1;
+            else {if(page===7)reader.cancel();if(page===8||page===10||page===12||page===13)batch.cancel();if(page===9)probe.cancel();if(page===11||page===14)inbox.cancel();if(page===15)atmProv.cancel();page=page===0?18:page===18?19:page===19?20:page===4?6:page===17?0:page+1;
                 if(page===14)catalog.start();}
             profilePage=page===19&&lastConnectivity&&lastConnectivity.internet.requested?8:0;
         }else if(page===5){
@@ -444,7 +486,12 @@ function start(ctx) {
                 delete health[s.key+'#'+f];
                 model.put(s,f,val,now);
                 if(run&&run.log)modem.observe(run.log,model.view(now,run.line),now);
-                if(s.name==='Provisioning')timeline.observe(now,M.parse(f,val));
+                if(s.name==='Provisioning'){
+                    const item=M.parse(f,val);
+                    timeline.observe(now,item);
+                    if(item&&f==='provisioningUpdateState')ota.observe(item.update);
+                    if(item)ota.changedGate(item);
+                }
                 sample(now);
                 health[s.key]='ok';dirty=true;
             };});
@@ -455,6 +502,7 @@ function start(ctx) {
                 }
             },availability:a=>{
                 health[s.key]=a?'ready':'offline';
+                if(!a&&s.name==='Provisioning')ota.offline();
                 if(!a){if(s.name==='Provisioning'){timeline.capture.cancel('offline');timeline.reset();}model.drop(s);if(run&&run.log)modem.observe(run.log,model.view(Date.now(),run.line),Date.now());s.fields.forEach(f=>delete health[s.key+'#'+f]);}
                 dirty=true;
             }};
@@ -468,6 +516,7 @@ function start(ctx) {
     function toggle(on){
         if(visible===on)return;
         if(!on){
+            ota.leave();
             if(run)cancelRun();
             timeline.capture.cancel();
             sample(Date.now());journal.flush(Date.now(),true);timeline.flush(Date.now(),true);
@@ -477,7 +526,7 @@ function start(ctx) {
         frozenSim=null;visible=on;pending='';note='';model.reset();journal.reset();timeline.reset();profilePage=0;
         Object.keys(health).forEach(k=>{if(k.indexOf('#')>=0)delete health[k];});
         if(on){
-            if(page===14)catalog.start();
+            if(page===14||page===21)catalog.start();
             render(true);
             if(!init)connect();else refresh();
             beat=setInterval(()=>render(false),500);

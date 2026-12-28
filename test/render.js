@@ -244,3 +244,20 @@ view.transfer={personal:true,confirmation:{bytes:28162,zip:true},report:{utc:new
 png('confirm-share',view);
 view.transfer.confirmation={error:'size'};png('confirm-error',view);
 view.transfer.confirmation={zip:false,bytes:102400};png('confirm-json',view);
+view.page=20;view.v=Object.assign({},full,{update:1,startable:1});
+view.ota={target:'ATM2',seconds:14,result:{phase:'confirm',before:{smcc:'250',write:'idle',atm:'20210120-0900-9999-9999-00007',mgu:'20210120-0900-9999-9999-00007'}}};
+png('ota',view);
+view.ota.result={phase:'blocked',reason:'unavailable',before:{smcc:'250',write:'idle'}};
+png('ota-unavailable',view);
+view.ota.target='MGU';
+view.ota.result={phase:'finished',reason:'observed',sentAt:now,terminal:4,rpc:'returned',atmChange:'same',mguChange:'changed',
+    before:{smcc:'250',write:'idle'},after:{write:'idle'}};
+view.v.update=4;
+png('ota-result',view);
+view.page=21;view.profilePage=0;
+view.otaHistory={requests:[],omitted:0,catalog:{state:'reviewed',interfaces:689}};
+png('ota-requests-empty',view);
+view.otaHistory.requests=Array.from({length:6},(_,i)=>({
+    number:i+1,at:Date.UTC(2026,11,17,14,10+i*5,10+i),target:i%2?'MGU':'ATM2',
+    rpc:i===4?'unknown':'returned',interface:{confirmed:false,name:null},atmChange:i===4?'unknown':'same'}));
+png('ota-requests',view);

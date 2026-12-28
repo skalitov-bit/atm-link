@@ -123,6 +123,15 @@ async function watch(iface, instance, handlers, log, opts) {
                 return p.getValue(key,1600);
             });
             res.readSubscription=(index,scalar,active,single)=>readSubscription(p,index,scalar,active,single);
+            res.readOtaGate=active=>nativeTick(async()=>{
+                const out={};
+                for(const key of ['isTestOTA','updateStartable','provisioningUpdateState']){
+                    if(!active()||!online(p,res.available))throw Error('offline');
+                    out[key]=await p.getValue(key,1600);
+                }
+                return out;
+            },true);
+            res.requestUserUpdate=dispatch=>requestUserUpdate(p,cfg,45152,11,()=>res.available,dispatch);
         }
         if(iface==='de.bmw.infotainment.systemfunctions.diagnostics.job.SysInfra.DiagSysInfraLogTrace'&&String(instance)==='Inst1'){
             res.traceStatus=(handle,active)=>nativeTick(()=>{
@@ -264,12 +273,41 @@ async function provisioningChannel(onData,active){
     }catch(e){close();throw e;}
 }
 // Discovery only. No business methods, reads or writes on this proxy.
-async function telematicAvailability(active){
+function online(p,seen){
+    return (typeof p.isAvailable==='function'?p.isAvailable():seen)===true;
+}
+// Both catalogues use USER_UPDATE = 0. No method, payload or cause from the UI.
+// Inspect only this invocation's typed result. All three inspected ID7 contracts
+// have zero outputs. An untyped payload, another event or a local IP is not proof.
+function updateReceipt(cfg,service,method,reply){
+    const empty=reply==null||typeof reply==='object'&&Object.keys(reply).length===0;
+    const contract=cfg&&cfg.methods&&cfg.methods.updateProvisioning;
+    const out=contract&&contract.outputs;
+    const summary={shape:empty?'empty':'unverified',outputCount:null};
+    if(!contract||cfg.serviceId!==service||contract.methodId!==method||!Array.isArray(out))return summary;
+    summary.outputCount=out.length;
+    // Fail closed on existing ID7. Only a typed, explicit, single egress name
+    // on the call itself could be used by a provider extending the contract.
+    if(out.length!==1||!out[0]||out[0].name!=='egressInterfaceName'||out[0].dataRef!=='Utf8D'||
+        out[0].dimension||!reply||typeof reply!=='object'||Array.isArray(reply)||
+        Object.keys(reply).length!==1||!Object.prototype.hasOwnProperty.call(reply,out[0].name))return summary;
+    const name=reply[out[0].name];
+    if(typeof name==='string'&&/^(?:wlan|vlan|eth|rmnet_data|ncm)[0-9]{1,3}(?:\.[0-9]{1,4})?$/.test(name))
+        return {shape:'directEgress',outputCount:1,name};
+    return summary;
+}
+function requestUserUpdate(p,cfg,service,method,seen,dispatch){
+    return nativeTick(()=>{
+        if(!online(p,seen())||typeof p.callMethod!=='function'||!dispatch())throw Error('inactive');
+        return p.callMethod('updateProvisioning',{cause:0},4500);
+    },true).then(reply=>updateReceipt(cfg,service,method,reply));
+}
+async function telematicAvailability(active,retain){
     if(!someip)return 'noRuntime';
     let cfg;
     try{cfg=loadConfig('de.bmw.infotainment.telematic.ecall.ProvisioningTelematicECU');}
     catch(e){return 'noConfig';}
-    let p,online=null;
+    let p,seen=null,kept=false;
     try{
         await nativeTick(async()=>{
             if(!active())return;
@@ -279,22 +317,28 @@ async function telematicAvailability(active){
         if(!active()||!p)return 'cancelled';
         if(typeof p.subscribeToAvailability==='function'){
             try{await nativeTick(()=>active()&&p.subscribeToAvailability(v=>{
-                if(active()&&typeof v==='boolean')online=v;
+                if(active()&&typeof v==='boolean')seen=v;
             }));}catch(e){/* older runtime may support only isAvailable */}
         }
         for(let i=0;i<16&&active();i++){
             if(typeof p.isAvailable==='function'){
                 const v=await nativeTick(()=>active()?p.isAvailable():null);
-                if(typeof v==='boolean')online=v;
+                if(typeof v==='boolean')seen=v;
             }
-            if(online===true)return 'available';
+            if(seen===true&&active()){
+                if(!retain)return 'available';
+                kept=true;
+                return {requestUserUpdate:dispatch=>requestUserUpdate(p,cfg,45212,1,()=>seen,()=>kept&&active()&&dispatch()),
+                    close(){if(kept){kept=false;nativeTick(()=>p.shutdown&&p.shutdown()).catch(()=>{});}}};
+            }
             if(!p.isAvailable&&!p.subscribeToAvailability)break;
             if(i<15)await new Promise(resolve=>setTimeout(resolve,100));
         }
-        return online===false?'notSeen':'unknown';
+        return seen===false?'notSeen':'unknown';
     }catch(e){return 'error';}
-    finally{if(p&&p.shutdown)nativeTick(()=>p.shutdown()).catch(()=>{});}
+    finally{if(!kept&&p&&p.shutdown)nativeTick(()=>p.shutdown()).catch(()=>{});}
 }
+const openTelematicUpdate=active=>telematicAvailability(active,true);
 // One read per collection. Do not retain or log certificate material.
 async function certificateDates(active,reduce){
     if(!someip)return {state:'noRuntime'};
@@ -320,4 +364,4 @@ async function certificateDates(active,reduce){
     }catch(e){return {state:'unavailable'};}
     finally{if(p&&p.shutdown)nativeTick(()=>p.shutdown()).catch(()=>{});}
 }
-module.exports = { certificateDates, watch, atmStatusChannel, provisioningChannel, telematicAvailability };
+module.exports = { certificateDates, watch, atmStatusChannel, provisioningChannel, telematicAvailability, openTelematicUpdate };

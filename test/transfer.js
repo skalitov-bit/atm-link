@@ -79,6 +79,7 @@ async function run(){
         const statusLesen=require('../apps/atm_link/status-lesen').safeReport(full.d26e,comparison,full.simEvidence);
         const snapshot=Object.assign({},full,{provisioning:c.result,atmProvisioning:comparison,statusLesen,connectivity:{check:'dataOnly',serviceChannel:{traffic:{state:'rxOnly'}},pdp:{privateData:false,atmInternet:'unverified'},lastConnection:{state:'ok',ip:'ipv4'},internet:{requested:false,verdict:'notRequested'},backendDiagnostics:{dns:{state:'notRequested'},timeline:{events:[],routeCaptures:{records:[]}},modem:{configuration:c.result.modem}}}});
         const prepare=require('../apps/atm_link/share').prepare;
+        snapshot.provisioningUpdate={lastRequest:{target:'ATM2',rpc:'returned',atmChange:'same'},lastCheck:null,history:{requests:[{number:1,interface:{name:null,confirmed:false}}]}};
         const prepared=prepare(snapshot,c.docs);
         assert(!s.server&&!s.url&&!tagged&&prepared.archive);
         assert.strictEqual(prepare({data:'x'.repeat(262145)}).error,'size');
@@ -98,10 +99,12 @@ async function run(){
         const verify=require('child_process').spawnSync(process.env.PYTHON||'python',['-c',[
             'import io,json,sys,zipfile,xml.etree.ElementTree as ET',
             'z=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read()))',
-            'assert z.testzip() is None and len(z.namelist())==16',
+            'assert z.testzip() is None and len(z.namelist())==18',
             'assert all(b"PRIVATE" not in z.read(n) for n in z.namelist())',
             's=json.loads(z.read("provisioning-status.json"))',
             'd=json.loads(z.read("diagnostics.json"))',
+            'assert d["provisioningUpdate"]==json.loads(z.read("provisioning-update.json"))',
+            'assert d["provisioningUpdate"]["history"]==json.loads(z.read("ota-requests.json"))',
             'assert d["connectivity"]["backendDiagnostics"]==json.loads(z.read("backend-diagnostics.json"))',
             'assert d["connectivity"]["backendDiagnostics"]["timeline"]["routeCaptures"]==json.loads(z.read("route-captures.json"))',
             'assert d["connectivity"]["backendDiagnostics"]["modem"]==json.loads(z.read("modem.json"))',

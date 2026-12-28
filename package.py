@@ -63,6 +63,14 @@ if catalog_path:
         assert db['interfaces'][ecu]['serviceId']==45212 and '1' in db['instanceIDs'][ecu]
     prov=db['interfaces'][schema['services']['Provisioning']['iface']]['methods']
     iface=db['interfaces'][schema['services']['Provisioning']['iface']]
+    for service,mid in ((ecu,1),(schema['services']['Provisioning']['iface'],11)):
+        if service not in db['interfaces']:continue
+        method=db['interfaces'][service]['methods']['updateProvisioning']
+        assert method['methodId']==mid and method['outputs']==[] and method['reliable']
+        assert [x['name'] for x in method['inputs']]==['cause']
+        cause=db['datatypes'][method['inputs'][0]['dataRef']]
+        assert cause['enumWidth']==1 and cause['items']['USER_UPDATE']==0
+    assert iface['serviceId']==45152 and all('getter' in iface['fields'][k] for k in ('updateStartable','isTestOTA','provisioningUpdateState'))
     assert {'getter','notifier'} <= iface['fields']['provisioningDataState'].keys()
     assert prov['getValueJSON']['inputs'][0].get('arrayMaxLength',2)>=2
     assert all('getter' in iface['fields'][f] for f in ['otaID','provisioningAttributes'])
@@ -99,7 +107,7 @@ with tarfile.open(fileobj=io.BytesIO(payload),mode='r:gz') as t:
     assert data('rhmiData/application.json')['application']['name']==ident
     assert member('rhmiData/variantGroups/Common/images/'+ident+'_icon.png')==icon
     m=data('manifest.json')['proxies']
-    assert m['de.bmw.infotainment.telematic.ecall.ProvisioningTelematicECU']=={'instances':'1'}
+    assert m['de.bmw.infotainment.telematic.ecall.ProvisioningTelematicECU']=={'instances':'1','methods':['updateProvisioning']}
     for group in schema['services'].values():
         p=m[group['iface']]
         expected={f:'rs' for f in group['fields']}
@@ -112,7 +120,7 @@ with tarfile.open(fileobj=io.BytesIO(payload),mode='r:gz') as t:
     assert m['de.bmw.infotainment.telematic.certificatemanager.CertificateManager']==dict(instances='1',attributes={'allCertificates':'r'})
     assert m['de.bmw.infotainment.telematic.dumm.DUMM']==dict(instances='1',broadcasts=['transferFinished'])
     assert m[schema['services']['ACM']['iface']]['methods']==['getTransferCount']
-    assert set(m[schema['services']['Provisioning']['iface']]['methods'])=={'getValue','getValueJSON','setFilterForProvisioningData'}
+    assert set(m[schema['services']['Provisioning']['iface']]['methods'])=={'getValue','getValueJSON','setFilterForProvisioningData','updateProvisioning'}
     assert m['com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu']==dict(
         instances='SystemFunctionsInternalTasuInst1',methods=['sendTasuRequest'],broadcasts=['sendTasuResponse'])
     assert m['de.bmw.infotainment.systemfunctions.diagnostics.job.SysInfra.DiagSysInfraLogTrace']==dict(instances='Inst1',methods=['StatusInternalTrace'])
@@ -166,7 +174,7 @@ toolData=buf.getvalue()
 verify_tool(root/'dist'/toolName)
 desc.update(author='skalitov-bit',highest=ver,texts={'ru':{'title':'ATM Link','description':spec['description']}},
     requires={component['id']:component['version']})
-desc['description']='Service APN availability and BMW traffic intervals. Optional 60-second observation and QR export.'
+desc['description']='Request a Provisioning update for ATM2 or MGU, compare ATM2 IDs and export the OTA history via QR. Network interfaces require direct confirmation.'
 tool={k:component[k] for k in ('id','title','kind','description','version','mguHmi','uninstallable','requires')}
 tool.update(author='skalitov-bit',highest=tool['version'],
     texts={'ru':{'title':tool['title'],'description':'Передача полного отчёта ATM Link по QR через точку доступа автомобиля.'}},
@@ -202,7 +210,7 @@ for item in catalog['components']:
 (root/'atm_link.png').write_bytes(icon)
 srcname=folder/('ATM-Link-'+ver+'-src.zip')
 with zipfile.ZipFile(srcname,'w',zipfile.ZIP_DEFLATED) as z:
-    paths=[root/s for s in ('BUILD.md','README.md','icon.js','package.py','verify_tool.py','test/check.js','test/connectivity.js','test/backend.js','test/ip-diagnostics.js','test/modem.js','test/route-capture.js','RouteCapture.md','route-capture.png','Modem.md','modem.png','Network.md','confirm-share.png','routes.png','timeline.png','Backend.md','necema.png','ip-dns.png','Connectivity.md','connectivity.png','traffic.png','test/provisioning.js','test/personal.js','test/internet.js','Internet.md','internet.png','test/status-lesen.js','status-lesen.png','test/last-connection.js','test/pdp.js','test/service-channel.js','Service-APN.md','service-channel.png','PDP-APN.md','pdp-apn.png','D035.md','d035.png','test/prov-diagnostics.js','mgu-sections.png','test/atm-provisioning.js','test/tasu.js','test/sim-evidence.js','SIM.md','sim-check.png','TASU.md','prg-review.json','ATM-Provisioning.md','test/signals.js','test/render.js','test/diagnostics.js','test/transfer.js','test/esim.js','test/d26e.js','test/localization.js','test/subscription.js','test/registration.js','test/dlt.js','test/inbox.js','test/networks.js','test/b7f314.js','B7F314.md','test/ntrm.js','NTRM.md','offline/ATM-Link-DLT.html','preview.png','report.png','diagnostics.png','catalog.json','atm_link.png')]
+    paths=[root/s for s in ('BUILD.md','README.md','OTA.md','OTA-Transport.md','DUMM-contracts.json','ota-requests.png','test/ota-history.js','audit_dumm.py','test/ota.js','ota.png','icon.js','package.py','verify_tool.py','test/check.js','test/connectivity.js','test/backend.js','test/ip-diagnostics.js','test/modem.js','test/route-capture.js','RouteCapture.md','route-capture.png','Modem.md','modem.png','Network.md','confirm-share.png','routes.png','timeline.png','Backend.md','necema.png','ip-dns.png','Connectivity.md','connectivity.png','traffic.png','test/provisioning.js','test/personal.js','test/internet.js','Internet.md','internet.png','test/status-lesen.js','status-lesen.png','test/last-connection.js','test/pdp.js','test/service-channel.js','Service-APN.md','service-channel.png','PDP-APN.md','pdp-apn.png','D035.md','d035.png','test/prov-diagnostics.js','mgu-sections.png','test/atm-provisioning.js','test/tasu.js','test/sim-evidence.js','SIM.md','sim-check.png','TASU.md','prg-review.json','ATM-Provisioning.md','test/signals.js','test/render.js','test/diagnostics.js','test/transfer.js','test/esim.js','test/d26e.js','test/localization.js','test/subscription.js','test/registration.js','test/dlt.js','test/inbox.js','test/networks.js','test/b7f314.js','B7F314.md','test/ntrm.js','NTRM.md','offline/ATM-Link-DLT.html','preview.png','report.png','diagnostics.png','catalog.json','atm_link.png')]
     for top in [root/'kit',root/'apps',root/'native']:
         paths += [p for p in top.rglob('*') if p.is_file() and '__pycache__' not in p.parts]
     for p in sorted(paths):z.write(p,p.relative_to(root).as_posix())
